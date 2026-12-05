@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/DebugContextBuilder.Core/DebugContextBuilder.Core.csproj" />
+    <Project Path="src/DebugContextBuilder/DebugContextBuilder.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/DebugContextBuilder.Tests/DebugContextBuilder.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -7,17 +7,23 @@ Running log so a new session can continue from here. Update after every step.
 - **2026-12-05** — Version control set up: `git init -b main`, repo-local identity
   (`mourninggrace` + GitHub noreply email), `.gitignore` (excludes bin/obj/publish/logs/db/
   archives), `README.md`, this `NOTES.md`. Private GitHub repo created and pushed.
+- **2026-12-05** — **Build step 1 done.** Solution `DebugContextBuilder.sln` with 3 projects:
+  - `src/DebugContextBuilder.Core` (classlib, `net10.0`) — pure logic, testable. Has `AppPaths`.
+  - `src/DebugContextBuilder` (WPF exe, `net10.0-windows`) — `App.xaml` (ALL colors/brushes
+    defined up front, incl. `AccentColor`), empty `MainWindow`, `Services/AppLogger`, and the 3
+    global crash handlers in `App.xaml.cs` (Dispatcher / AppDomain / TaskScheduler).
+  - `tests/DebugContextBuilder.Tests` (xUnit) — references Core; 4 `AppPaths` tests, all pass.
+  - **Verified:** `dotnet build` clean (0 warn/0 err); `dotnet test` 4/4 pass; app RUN — window
+    opened with title "Debug Context Builder", stayed alive 12s, closed cleanly; `app.log`
+    written under `%LOCALAPPDATA%\DebugContextBuilder\logs\` with start + exit lines.
 
 ## In progress
 
-- Build order per `AGENTS.md`. Nothing of the app exists yet.
+- Build order per `AGENTS.md`. Step 1 complete and running.
 
 ## Next
 
-1. **Step 1:** project skeleton + `App.xaml` resources (define ALL brushes/colors up front) +
-   empty main window + logging to `%LOCALAPPDATA%\DebugContextBuilder\logs\app.log` +
-   global crash handlers (Dispatcher / AppDomain / TaskScheduler). Build, run, window stays
-   open 10s, commit.
+1. ~~Step 1~~ — done (see above).
 2. **Step 2:** JSON settings file + Settings window (server URL, model, truncation limits).
 3. **Step 3:** clipboard capture (`SendInput` Ctrl+C, save/restore clipboard), hotkey
    Ctrl+Shift+D via `RegisterHotKey`, show captured text. Verify in Notepad.

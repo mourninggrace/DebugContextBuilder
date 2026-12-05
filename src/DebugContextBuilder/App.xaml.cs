@@ -1,0 +1,70 @@
+﻿using System.Diagnostics;
+using System.Windows;
+using System.Windows.Threading;
+using DebugContextBuilder.Services;
+
+namespace DebugContextBuilder;
+
+/// <summary>
+/// Interaction logic for App.xaml.
+/// Wires the three global exception handlers and initializes logging.
+/// The app must never close silently: every unhandled exception is logged to
+/// %LOCALAPPDATA%\DebugContextBuilder\logs\app.log and shown to the user.
+/// </summary>
+public partial class App : Application
+{
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+
+        DispatcherUnhandledException += OnDispatcherUnhandledException;
+        AppDomain.CurrentDomain.UnhandledException += OnDomainUnhandledException;
+        TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
+
+        AppLogger.Initialize();
+        AppLogger.Info("Debug Context Builder starting.");
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        AppLogger.Info("Debug Context Builder exiting.");
+        base.OnExit(e);
+    }
+
+    private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
+    {
+        AppLogger.Error("Unhandled exception on the UI thread.", e.Exception);
+        ShowCrashMessage(e.Exception, "The app hit an error but will keep running.");
+        e.Handled = true;
+    }
+
+    private void OnDomainUnhandledException(object sender, UnhandledExceptionEventArgs e)
+    {
+        if (e.ExceptionObject is Exception ex)
+        {
+            AppLogger.Error($"Unhandled exception (IsTerminating={e.IsTerminating}).", ex);
+        }
+
+        ShowCrashMessage(e.ExceptionObject as Exception, "A fatal error occurred. The app must close.");
+    }
+
+    private void OnUnobservedTaskException(object? sender, UnobservedTaskExceptionEventArgs e)
+    {
+        AppLogger.Error("Unobserved task exception.", e.Exception);
+        e.SetObserved();
+    }
+
+    private static void ShowCrashMessage(Exception? ex, string prefix)
+    {
+        try
+        {
+            var detail = ex is null ? "Unknown error." : ex.Message;
+            MessageBox.Show($"{prefix}{Environment.NewLine}{Environment.NewLine}{detail}",
+                "Debug Context Builder", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        catch
+        {
+            // Never let the crash reporter itself crash the app silently.
+        }
+    }
+}
