@@ -1,0 +1,65 @@
+# ---- .NET / build output ----
+bin/
+obj/
+publish/
+[Dd]ebug/
+[Rr]elease/
+[Ll]og/
+[Ll]ogs/
+artifacts/
+*.dll
+*.exe
+*.pdb
+*.cache
+
+# ---- Visual Studio / Rider / VS Code ----
+.vs/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+*.userprefs
+.vscode/
+.idea/
+
+# ---- Test results / coverage ----
+TestResults/
+[Tt]est[Rr]esult*/
+*.trx
+*.coverage
+coverage*.json
+coverage*.xml
+coverage*.info
+
+# ---- NuGet ----
+*.nupkg
+*.snupkg
+.nuget/
+packages/
+!**/packages/build/
+
+# ---- Local settings / secrets (NEVER commit) ----
+appsettings.*.local.json
+*.local.json
+*.pfx
+*.p12
+*.key
+secrets.json
+.env
+.env.*
+
+# ---- Logs, databases, local state ----
+*.log
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# ---- OS / editor cruft ----
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---- Archived first attempt (kept locally only, not versioned) ----
+_old-attempt-2026-12-05/
