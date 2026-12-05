@@ -23,6 +23,14 @@ public partial class App : Application
 
         AppLogger.Initialize();
         AppLogger.Info("Debug Context Builder starting.");
+
+        // Decide which window to show. Default is the main window; the
+        // --settings flag opens the Settings window directly (useful for
+        // verifying the settings UI renders without a resource error).
+        var openSettings = e.Args.Any(a => string.Equals(a, "--settings", StringComparison.OrdinalIgnoreCase));
+        Window window = openSettings ? new SettingsWindow() : new MainWindow();
+        window.Show();
+        AppLogger.Info(openSettings ? "Opened Settings window (--settings)." : "Opened main window.");
     }
 
     protected override void OnExit(ExitEventArgs e)
