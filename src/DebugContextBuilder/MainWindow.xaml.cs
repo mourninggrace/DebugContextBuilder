@@ -177,6 +177,13 @@ public partial class MainWindow : Window
         win.Show();
     }
 
+    private void OnHistoryClick(object sender, RoutedEventArgs e)
+    {
+        // Step 10: browse, reopen or delete saved chat sessions (SQLite history).
+        var win = new HistoryWindow { Owner = this };
+        win.Show();
+    }
+
     /// <summary>One-line summary of what step 7 found, for the status bar.</summary>
     private static string DescribeCodeContext(CodeContext context)
     {

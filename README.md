@@ -32,7 +32,7 @@ Local history and logs live under `%LOCALAPPDATA%\DebugContextBuilder\`.
 
 ## Current status
 
-Build steps 1–9 of `AGENTS.md` are done and running:
+Build steps 1–10 of `AGENTS.md` are done and running:
 
 1. Project skeleton (3-project solution), `App.xaml` resources, logging, crash handlers.
 2. JSON settings + Settings window (server URL, model, truncation limits, timeout).
@@ -59,10 +59,16 @@ Build steps 1–9 of `AGENTS.md` are done and running:
    a 15-minute timeout, and follow-up questions (full history, reasoning excluded to keep
    prompts small). If the server is not running you get a clear message — and **Copy prompt**
    still works with no LLM at all.
+10. **History** (SQLite, `Microsoft.Data.Sqlite`, under `%LOCALAPPDATA%\DebugContextBuilder\`):
+    every completed chat is saved automatically; the **History…** button lists sessions
+    (title from the error message, message count, last-updated), reopens one — full
+    conversation including the collapsed reasoning — to continue it, and deletes sessions.
+    History survives restarts; a broken history database degrades gracefully, never crashes.
 
 Capture, hotkey, and the copy-to-clipboard path are verified end-to-end against Notepad and
 VS Code; streaming chat was verified end-to-end against a local fake SSE server (streaming,
-reasoning split, follow-ups, cancel, and the server-down fallback). The parser, prompt builder,
-event/code/system-info formatting, stream parser and request builder are covered by unit tests
-(154 passing). Later steps (history, tray, publish) are not built yet. See `NOTES.md` for the
-exact state and known problems.
+reasoning split, follow-ups, cancel, and the server-down fallback); history was verified
+end-to-end across an app restart (save → list → reopen → continue → delete). The parser, prompt
+builder, event/code/system-info formatting, stream parser, request builder and the SQLite store
+are covered by unit tests (173 passing). Later steps (tray icon, publish + desktop shortcut) are
+not built yet. See `NOTES.md` for the exact state and known problems.

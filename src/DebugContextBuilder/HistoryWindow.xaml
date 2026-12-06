@@ -1,0 +1,58 @@
+<Window x:Class="DebugContextBuilder.HistoryWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="History"
+        Height="520" Width="700"
+        Background="{StaticResource WindowBackgroundBrush}">
+    <DockPanel>
+        <!-- Bottom: status (left) + Open / Delete / Close (right) -->
+        <DockPanel DockPanel.Dock="Bottom" LastChildFill="False" Margin="12,6,12,12">
+            <TextBlock x:Name="TxtHistoryStatus" DockPanel.Dock="Left"
+                       Text=""
+                       VerticalAlignment="Center"
+                       TextWrapping="Wrap" MaxWidth="380"
+                       Foreground="{StaticResource TextMutedBrush}" />
+            <Button x:Name="BtnHistoryOpen" DockPanel.Dock="Right" Content="Open" Click="OnOpenClick"
+                    Padding="16,6" IsEnabled="False" />
+            <Button x:Name="BtnHistoryDelete" DockPanel.Dock="Right" Content="Delete" Click="OnDeleteClick"
+                    Padding="16,6" Margin="8,0,0,0" IsEnabled="False" />
+            <Button Content="Close" IsCancel="True" Padding="16,6" Margin="8,0,0,0" />
+        </DockPanel>
+
+        <TextBlock DockPanel.Dock="Top" Margin="12,12,12,6" FontSize="12"
+                   Text="Saved chat sessions. Select one and press Open to continue it, or Delete to remove it."
+                   TextWrapping="Wrap"
+                   Foreground="{StaticResource TextMutedBrush}" />
+
+        <!-- Session list -->
+        <ListView x:Name="LstHistory" Margin="12,0,12,6"
+                  SelectionChanged="OnSelectionChanged"
+                  MouseDoubleClick="OnDoubleItemClick">
+            <ListView.View>
+                <GridView>
+                    <GridViewColumn Header="Session" Width="400">
+                        <GridViewColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                            </DataTemplate>
+                        </GridViewColumn.CellTemplate>
+                    </GridViewColumn>
+                    <GridViewColumn Header="Updated" Width="160">
+                        <GridViewColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Updated}" />
+                            </DataTemplate>
+                        </GridViewColumn.CellTemplate>
+                    </GridViewColumn>
+                    <GridViewColumn Header="Messages" Width="90">
+                        <GridViewColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding MessageCount}" />
+                            </DataTemplate>
+                        </GridViewColumn.CellTemplate>
+                    </GridViewColumn>
+                </GridView>
+            </ListView.View>
+        </ListView>
+    </DockPanel>
+</Window>

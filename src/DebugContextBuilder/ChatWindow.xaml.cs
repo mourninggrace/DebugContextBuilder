@@ -15,12 +15,21 @@ namespace DebugContextBuilder;
 /// separately from the answer). One request at a time; Cancel works at any point; the 15-minute
 /// timeout is enforced by <see cref="LlmClient"/>. Follow-up questions keep the conversation
 /// history (system prompt + all turns). Never blocks the UI thread.
+/// Step 10: every completed turn is saved to the SQLite history; a window can also be opened
+/// from <see cref="HistoryWindow"/> to continue a saved session (reasoning included).
 /// </summary>
 public partial class ChatWindow : Window
 {
     private readonly ObservableCollection<ChatMessage> _history = new();
+    private readonly HistoryStore _store = HistoryService.Instance.Store;
     private CancellationTokenSource? _cts;
     private bool _isStreaming;
+
+    /// <summary>0 until the session has been saved at least once (then the database id).</summary>
+    private long _sessionId;
+
+    private string? _sessionTitle;
+    private DateTime _sessionCreatedUtc;
 
     /// <summary>
     /// Incremented for every send and again when a send finishes. Delta callbacks marshal UI
@@ -31,6 +40,7 @@ public partial class ChatWindow : Window
     /// </summary>
     private int _streamGeneration;
 
+    /// <summary>New conversation: the prompt is the first user turn and is sent immediately.</summary>
     public ChatWindow(string initialPrompt)
     {
         InitializeComponent();
@@ -40,8 +50,43 @@ public partial class ChatWindow : Window
         _history.Add(new ChatMessage(ChatRole.User, initialPrompt));
     }
 
+    /// <summary>
+    /// Reopen a saved session (step 10): the whole conversation is shown (reasoning in
+    /// collapsed expanders) and follow-up questions continue it. Nothing is sent automatically.
+    /// </summary>
+    public ChatWindow(ChatSession session)
+    {
+        InitializeComponent();
+        Loaded += OnLoaded;
+        Closed += OnClosed;
+
+        foreach (var message in session.Messages)
+        {
+            _history.Add(message);
+        }
+
+        _sessionId = session.Id;
+        _sessionTitle = session.Title;
+        _sessionCreatedUtc = session.CreatedUtc;
+    }
+
     private async void OnLoaded(object? sender, RoutedEventArgs e)
     {
+        if (_sessionId != 0)
+        {
+            // Reopened session: render everything, wait for the user. Enable the input —
+            // BtnSend starts disabled in XAML and only the live-send path enables it.
+            SetStreamingUi(false);
+            foreach (var message in _history)
+            {
+                AddTurnView(message);
+            }
+
+            TxtChatStatus.Text =
+                $"Session loaded ({_history.Count} messages). Ask a follow-up, or close this window.";
+            return;
+        }
+
         AddTurnView(_history[^1]); // user turn
         await SendAsync();
     }
@@ -140,9 +185,16 @@ public partial class ChatWindow : Window
                 },
                 _cts.Token);
 
-            _history.Add(new ChatMessage(ChatRole.Assistant, answer.ToString()));
+            // Keep the reasoning with the assistant turn so a reopened session shows it too.
+            // (It is NEVER sent back to the model — LlmRequestBuilder only serializes
+            // role + content, which keeps follow-up prompts small on the slow local model.)
+            _history.Add(new ChatMessage(
+                ChatRole.Assistant,
+                answer.ToString(),
+                reasoning.Length > 0 ? reasoning.ToString() : null));
             TxtChatStatus.Text = $"Done — {answer.Length} characters.";
             AppLogger.Info($"Chat turn completed ({answer.Length} chars of answer, {reasoning.Length} chars of reasoning).");
+            PersistSession();
         }
         catch (OperationCanceledException)
         {
@@ -177,6 +229,46 @@ public partial class ChatWindow : Window
         _cts?.Cancel();
     }
 
+    // ---- history (step 10) ------------------------------------------------------------------
+
+    /// <summary>
+    /// Saves the conversation to SQLite after every completed turn. The first save creates
+    /// the session (title derived from the first prompt via <see cref="SessionTitle"/>);
+    /// later saves update it. Failures are logged and shown in the status line — a broken
+    /// history database must never take the chat down with it.
+    /// </summary>
+    private void PersistSession()
+    {
+        try
+        {
+            if (_sessionId == 0)
+            {
+                _sessionTitle = SessionTitle.FromPrompt(
+                    _history.Count > 0 ? _history[0].Content : null);
+                _sessionCreatedUtc = DateTime.UtcNow;
+            }
+
+            var saved = _store.SaveSession(new ChatSession
+            {
+                Id = _sessionId,
+                Title = _sessionTitle ?? SessionTitle.Untitled,
+                CreatedUtc = _sessionCreatedUtc,
+                UpdatedUtc = DateTime.UtcNow,
+                Model = SettingsService.Instance.Current.Model,
+                Messages = _history.ToList(),
+            });
+
+            _sessionId = saved.Id;
+            AppLogger.Info(
+                $"Session saved to history (id={_sessionId}, {_history.Count} messages, title='{saved.Title}').");
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Error("Failed to save the chat session to history.", ex);
+            TxtChatStatus.Text = "Done — but saving to history failed (see log).";
+        }
+    }
+
     // ---- UI plumbing -----------------------------------------------------------------------
 
     private void SetStreamingUi(bool streaming)
@@ -198,7 +290,19 @@ public partial class ChatWindow : Window
         {
             turn.RoleText.Text = message.Role == ChatRole.User ? "You" : "Assistant";
             turn.AnswerText.Text = message.Content;
-            turn.ReasoningExpander.Visibility = Visibility.Collapsed;
+            if (!string.IsNullOrEmpty(message.Reasoning))
+            {
+                // Saved turn from history: show its reasoning in a collapsed expander,
+                // exactly like a live turn gets while streaming.
+                turn.ReasoningText.Text = message.Reasoning;
+                turn.ReasoningExpander.Header = "Reasoning (hidden — click to expand)";
+                turn.ReasoningExpander.IsExpanded = false;
+                turn.ReasoningExpander.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                turn.ReasoningExpander.Visibility = Visibility.Collapsed;
+            }
         }
         else
         {

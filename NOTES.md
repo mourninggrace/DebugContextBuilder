@@ -203,9 +203,52 @@ Running log so a new session can continue from here. Update after every step.
       unhandled exceptions (the one ERROR entry is the expected, handled
       `LlmServerUnavailableException` from Phase B, logged with stack for debugging).
 
+- **2026-12-06** — **Build step 10 done.** SQLite chat history (save / list / reopen / delete).
+  - Core: `Microsoft.Data.Sqlite` **11.0.0** (latest). `HistoryStore` (db path injectable;
+    idempotent `Initialize()`; `PRAGMA foreign_keys = ON` per connection; short-lived
+    connections per operation; `SaveSession` insert-or-update in a transaction — update replaces
+    the whole message list and preserves `created_utc`; `ListSessions` ordered by updated desc
+    with `MessageCount`; `GetSession`; `DeleteSession` cascades via FK; `DeleteAllSessions`).
+    Schema: `Sessions(id, title, created_utc, updated_utc, model)` + `Messages(id, session_id FK
+    ON DELETE CASCADE, role, content, reasoning NULL, created_utc)` + index on `session_id`.
+    Timestamps are ISO-8601 round-trip ("O") UTC strings. DB: `%LOCALAPPDATA%\DebugContextBuilder\
+    history.db` (`AppPaths.GetHistoryFile` already existed).
+  - Core: `ChatMessage` extended with optional `Reasoning` (reasoning is stored and re-displayed
+    but NEVER sent back to the model — `LlmRequestBuilder` only serializes role + content).
+    `ChatSession` / `ChatSessionSummary` records; `SessionTitle.FromPrompt` (pure): prefers the
+    `- Message:` line, falls back to `- Type:`, then the first content line (skips blanks,
+    headings, code fences — tracks fence state — and bullets); collapses whitespace; truncates at
+    70 chars with `…`; `(untitled session)` when nothing usable.
+  - App: `Services/HistoryService` (singleton, same pattern as `SettingsService`); `HistoryWindow`
+    (ListView of sessions, Open / Delete / Close, all store calls wrapped — a broken db degrades
+    to a status line, never a crash); `BtnHistory` ("History…") on MainWindow. `ChatWindow`:
+    every completed turn persists (`PersistSession`; first save creates the session with the
+    derived title, later saves update the same id; failures → status line + log); new ctor
+    `ChatWindow(ChatSession)` reopens a session (renders all turns incl. reasoning expanders,
+    enables input, nothing auto-sent; follow-ups continue and update the same row). Cancelled or
+    failed first turns save nothing — history stores completed exchanges only.
+  - Tests: +19 (`HistoryStoreTests`: schema idempotency, round-trip incl. reasoning/unicode/
+    50k-char content, update replaces messages + preserves created_utc, list ordering + counts,
+    delete cascade, delete-all; `SessionTitleTests`: real `PromptBuilder` output agreement,
+    Message/Type/fallback/heading-fence skipping, truncation, whitespace collapse, untitled).
+    Total **173/173** pass.
+  - **Verified end-to-end (harness `history-e2e-test.ps1`, fake SSE server on 18234; the
+    user's real history.db is moved aside and restored afterwards):**
+    - Phase 1: capture → ask → "Done — 32 characters." → log "Session saved to history (id=1,
+      2 messages, title='marker HISTE2E555 boom')." → history.db created.
+    - Phase 2 (app killed and restarted): History window lists 1 row containing the marker →
+      Open → "Session loaded (2 messages)." → answer text visible, reasoning expander present →
+      follow-up completes and saves with the SAME id (update, not duplicate; row count still 1).
+    - Phase 3: select → Delete → "Deleted "marker HISTE2E555 boom"." → 0 rows → app alive.
+    - **Real bug found by the harness and fixed:** a reopened session left `BtnSend` disabled
+      (XAML default; only the live-send path enabled it) so follow-ups were impossible — the
+      reopen branch now calls `SetStreamingUi(false)`. Also fixed: `HistoryWindow` set its
+      "Deleted …" status before `Refresh()` overwrote it.
+    - Build clean (0 warn/0 err); app RUN after the final build — window alive 12 s.
+
 ## In progress
 
-- Build order per `AGENTS.md`. Steps 1–9 complete and running.
+- Build order per `AGENTS.md`. Steps 1–10 complete and running.
 
 ## Next
 
@@ -217,8 +260,9 @@ Running log so a new session can continue from here. Update after every step.
 6. ~~Step 6~~ — done (see above).
 7. ~~Step 7~~ — done (see above).
 8. ~~Step 8~~ — done (see above).
-9. ~~Step 9~~ — done (see above). Then stop and let the owner review before steps 10–12
-   (SQLite history, tray icon, publish + desktop shortcut).
+9. ~~Step 9~~ — done (see above).
+10. ~~Step 10~~ — done (see above). Then stop and let the owner review before steps 11–12
+    (tray icon, publish + desktop shortcut).
 
 ## Known problems / decisions
 
@@ -278,3 +322,15 @@ Running log so a new session can continue from here. Update after every step.
 - Step 9 E2E must never test destructively against the shared llama-server on 8080: the harness
   uses a local fake SSE server (`fake-llm-server.ps1`, ~8 s per response, deterministic
   reasoning/answer split) and a dead port for the "server not running" path.
+- **Step 10 UIA lessons:** top-level `RootElement.FindAll` misses the WPF History window (same
+  quirk as step 9's chat window) — find it with `EnumWindows` title match + `FromHandle`.
+  ListView rows surface as ControlType **DataItem** and their UIA Name is the row object's
+  `ToString()` (cosmetic; the GridView cells render the real fields). `GridViewColumn` has NO
+  `DisplayMemberPath` (compiler error MC3072) — use `GridViewColumn.CellTemplate` bindings.
+- **Step 10 harness lessons:** the phase-cleanup helper must NOT kill the fake SSE server
+  (phases 2–3 still need it; kill it only in `finally`); after `Stop-Process` give the OS ~2 s
+  before deleting `history.db` (handle release race); the app's own `history.db` must be moved
+  aside before the test and restored afterwards so the user's real history survives.
+- Reopened chat sessions must explicitly enable the send button: `BtnSend` ships disabled in
+  XAML and only the live-send path (`SetStreamingUi`) enables it — a fresh reopen path that
+  forgets this silently makes follow-ups impossible (found by the step-10 harness).
