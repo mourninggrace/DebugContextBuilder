@@ -220,4 +220,47 @@ public class PromptBuilderTests
         Assert.True(result.EventsWasTruncated);
         Assert.Contains("omitted", result.Prompt);
     }
+
+    // ---- Step 7: the VS Code file section -----------------------------------------------
+
+    private static CodeContextSection SampleCodeSection(bool truncated = false) => new()
+    {
+        Section = "## Active VS Code file\nFile: C:\\proj\\sample.cs\n```\n1: // boom\n```",
+        WasTruncated = truncated,
+    };
+
+    [Fact]
+    public void Build_WithCodeSection_InsertsAfterEventsBeforeClosingQuestion()
+    {
+        var events = new[] { SampleEvent(id: 1, message: "Event 1 occurred.") };
+        var result = PromptBuilder.BuildFromText(CSharpError, maxErrorChars: 4000, events, SampleCodeSection());
+
+        var errorIdx = result.Prompt.IndexOf("## Error text", StringComparison.Ordinal);
+        var eventsIdx = result.Prompt.IndexOf("## Recent Windows events", StringComparison.Ordinal);
+        var codeIdx = result.Prompt.IndexOf("## Active VS Code file", StringComparison.Ordinal);
+        var closingIdx = result.Prompt.IndexOf("Based on the above", StringComparison.Ordinal);
+
+        Assert.True(errorIdx < eventsIdx);
+        Assert.True(eventsIdx < codeIdx);
+        Assert.True(codeIdx < closingIdx);
+        Assert.False(result.CodeWasTruncated);
+    }
+
+    [Fact]
+    public void Build_WithoutCodeSection_HasNoCodeSection()
+    {
+        // Null (default) keeps the step-6 output exactly.
+        var result = PromptBuilder.BuildFromText(CSharpError, maxErrorChars: 4000);
+
+        Assert.DoesNotContain("## Active VS Code file", result.Prompt);
+        Assert.False(result.CodeWasTruncated);
+    }
+
+    [Fact]
+    public void Build_CodeSectionTruncated_FlagPropagates()
+    {
+        var result = PromptBuilder.BuildFromText(CSharpError, maxErrorChars: 4000, codeContext: SampleCodeSection(truncated: true));
+
+        Assert.True(result.CodeWasTruncated);
+    }
 }

@@ -28,6 +28,12 @@ public sealed class PromptBuildResult
 
     /// <summary>True when the events section hit its cap/budget and entries were omitted.</summary>
     public bool EventsWasTruncated { get; init; }
+
+    /// <summary>
+    /// True when the "Active VS Code file" section hit its character budget and lines were
+    /// omitted (false when no code section was built at all).
+    /// </summary>
+    public bool CodeWasTruncated { get; init; }
 }
 
 /// <summary>
@@ -53,18 +59,22 @@ public static class PromptBuilder
     public static PromptBuildResult BuildFromText(
         string? rawText,
         int maxErrorChars,
-        IReadOnlyList<EventLogEntry>? recentEvents = null) =>
-        Build(ErrorParser.Parse(rawText), maxErrorChars, recentEvents);
+        IReadOnlyList<EventLogEntry>? recentEvents = null,
+        CodeContextSection? codeContext = null) =>
+        Build(ErrorParser.Parse(rawText), maxErrorChars, recentEvents, codeContext);
 
     /// <summary>
     /// Build a prompt from an already-parsed error. When <paramref name="recentEvents"/> is
     /// provided (even if empty), a "Recent Windows events" section is inserted between the
     /// error text and the closing question; when null, no events section is built at all.
+    /// <paramref name="codeContext"/> (step 7) works the same way for the "Active VS Code file"
+    /// section, which is inserted after the events section.
     /// </summary>
     public static PromptBuildResult Build(
         ParsedError error,
         int maxErrorChars,
-        IReadOnlyList<EventLogEntry>? recentEvents = null)
+        IReadOnlyList<EventLogEntry>? recentEvents = null,
+        CodeContextSection? codeContext = null)
     {
         ArgumentNullException.ThrowIfNull(error);
         if (maxErrorChars < 1)
@@ -132,6 +142,15 @@ public static class PromptBuilder
             eventsWasTruncated = events.WasTruncated;
         }
 
+        var codeWasTruncated = false;
+        if (codeContext is not null)
+        {
+            // Step 7: the file open in VS Code (if any). The formatter already applied the
+            // char budget and omission note; we just record the flag for the status line.
+            sb.Append("\n\n").Append(codeContext.Section);
+            codeWasTruncated = codeContext.WasTruncated;
+        }
+
         sb.Append("\n\nBased on the above, what is the most likely cause and how do I fix it?");
 
         return new PromptBuildResult
@@ -142,6 +161,7 @@ public static class PromptBuilder
             IncludedLength = included,
             EventCount = eventCount,
             EventsWasTruncated = eventsWasTruncated,
+            CodeWasTruncated = codeWasTruncated,
         };
     }
 

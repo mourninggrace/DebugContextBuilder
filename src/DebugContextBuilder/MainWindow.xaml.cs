@@ -8,8 +8,9 @@ namespace DebugContextBuilder;
 /// <summary>
 /// Interaction logic for MainWindow.xaml.
 /// Owns the global hotkey (Ctrl+Shift+D) and the clipboard capture flow, builds the structured
-/// debugging prompt from the captured error plus recent Event Viewer context (step 6), and
-/// offers a copy-to-clipboard fallback that works with no LLM running.
+/// debugging prompt from the captured error plus recent Event Viewer context (step 6) and the
+/// file open in VS Code (step 7), and offers a copy-to-clipboard fallback that works with no
+/// LLM running.
 /// </summary>
 public partial class MainWindow : Window
 {
@@ -58,16 +59,26 @@ public partial class MainWindow : Window
                 var text = result.Text!;
                 TxtCaptured.Text = text;
 
+                // Step 5: parse once — the parser is pure, and the VS Code detector needs the
+                // parsed error (its file:line helps resolve which file is open).
+                var parsed = ErrorParser.Parse(text);
+
                 // Step 6: recent Event Viewer context (last 30 min, Application + System,
                 // Error/Warning). Read on a background thread; the service never throws and
                 // degrades to "no entries" if a log is inaccessible.
                 TxtStatus.Text = "Building prompt (reading recent event log entries)…";
                 var events = await Task.Run(EventLogService.GetRecentEvents);
 
-                // Step 5: parse the error and build the structured prompt. The truncation limit
-                // comes from settings (MaxLogChars); the logic itself is pure Core code.
-                var maxChars = SettingsService.Instance.Current.MaxLogChars;
-                var built = PromptBuilder.BuildFromText(text, maxChars, events);
+                // Step 7: the file open in VS Code, if any. Also background work (window
+                // enumeration, workspace lookup, file read); never throws, degrades to a note.
+                TxtStatus.Text = "Building prompt (looking for the VS Code window)…";
+                var codeContext = await Task.Run(() => VsCodeService.GetActiveCodeContext(parsed));
+
+                // Step 5: build the structured prompt. The truncation limits come from settings
+                // (MaxLogChars for text, MaxCodeChars for code); the logic is pure Core code.
+                var settings = SettingsService.Instance.Current;
+                var codeSection = CodeContextFormatter.FormatSection(codeContext, settings.MaxCodeChars);
+                var built = PromptBuilder.Build(parsed, settings.MaxLogChars, events, codeSection);
                 TxtPrompt.Text = built.Prompt;
                 BtnCopy.IsEnabled = true;
                 MainTabs.SelectedIndex = 0; // surface the Prompt tab
@@ -76,6 +87,7 @@ public partial class MainWindow : Window
                 status += built.EventCount > 0
                     ? $"{built.EventCount} recent event(s) included."
                     : "No recent Error/Warning events found.";
+                status += " " + DescribeCodeContext(codeContext);
                 if (built.WasTruncated)
                 {
                     status += $" Error text truncated to {built.IncludedLength} chars.";
@@ -84,6 +96,11 @@ public partial class MainWindow : Window
                 if (built.EventsWasTruncated)
                 {
                     status += " Events section truncated (see note in prompt).";
+                }
+
+                if (built.CodeWasTruncated)
+                {
+                    status += " Code section truncated (see note in prompt).";
                 }
 
                 status += " Prompt ready — copy it below.";
@@ -132,5 +149,31 @@ public partial class MainWindow : Window
     {
         var win = new SettingsWindow { Owner = this };
         win.ShowDialog();
+    }
+
+    /// <summary>One-line summary of what step 7 found, for the status bar.</summary>
+    private static string DescribeCodeContext(CodeContext context)
+    {
+        if (!context.VsCodeWindowFound)
+        {
+            return "No VS Code window open.";
+        }
+
+        if (context.FileName is null)
+        {
+            return "VS Code open, no file editor active.";
+        }
+
+        if (context.FilePath is null)
+        {
+            return $"VS Code open on {context.FileName} (path unresolved).";
+        }
+
+        if (context.ReadError is not null)
+        {
+            return $"VS Code open on {context.FileName} (unreadable: {context.ReadError}).";
+        }
+
+        return $"VS Code file included: {context.FileName}";
     }
 }

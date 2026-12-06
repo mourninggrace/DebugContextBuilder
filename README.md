@@ -32,7 +32,7 @@ Local history and logs live under `%LOCALAPPDATA%\DebugContextBuilder\`.
 
 ## Current status
 
-Build steps 1–6 of `AGENTS.md` are done and running:
+Build steps 1–7 of `AGENTS.md` are done and running:
 
 1. Project skeleton (3-project solution), `App.xaml` resources, logging, crash handlers.
 2. JSON settings + Settings window (server URL, model, truncation limits, timeout).
@@ -46,8 +46,12 @@ Build steps 1–6 of `AGENTS.md` are done and running:
 6. Event Viewer reader: recent (last 30 min) Error/Warning entries from the Application and
    System logs, deduplicated and capped, included in the built prompt as a
    "Recent Windows events" section (pure formatting logic in Core, tested).
+7. VS Code detector: finds the VS Code window, reads the open file's name from its title,
+   resolves its full path (captured error's path first, then VS Code's workspace storage) and
+   includes its contents in the prompt — centred on the error's line when the error points at
+   that file — within the configured code-character limit.
 
-Capture, hotkey, and the copy-to-clipboard path are verified end-to-end against Notepad; the
-parser, prompt builder and event formatting are covered by unit tests (76 passing). Later steps
-(VS Code detector, system info, LLM client, history, tray, publish) are not built yet. See
-`NOTES.md` for the exact state and known problems.
+Capture, hotkey, and the copy-to-clipboard path are verified end-to-end against Notepad and
+VS Code; the parser, prompt builder, event formatting and code-context formatting are covered by
+unit tests (114 passing). Later steps (system info, LLM client, history, tray, publish) are not
+built yet. See `NOTES.md` for the exact state and known problems.

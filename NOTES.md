@@ -105,9 +105,45 @@ Running log so a new session can continue from here. Update after every step.
     the formatter's "(no message)" is correct. Window stayed open ~15s; build clean; app.log
     shows the full lifecycle with no warnings/errors.
 
+- **2026-12-06** — **Build step 7 done.** VS Code detector folded into the prompt.
+  - Core (pure): `VsCodeTitleParser` (real title formats verified on this machine:
+    `sample.cs - Visual Studio Code`, `sample.cs - vscode-test - Visual Studio Code`,
+    `Welcome - vscode-test - Visual Studio Code`; ASCII hyphen separator, em dash accepted for
+    older builds; strips `●` dirty marker and " (Workspace)" suffix; last segment must be exactly
+    "Visual Studio Code") + `CodeContext`/`CodeContextSection` + `CodeContextFormatter`
+    (`## Active VS Code file` section: ±25 lines around the error line when the captured error
+    plausibly points at the open file, right-aligned line numbers, language fence from extension
+    map, `MaxCodeChars` budget with "N more line(s) omitted" note; every degradation — no window,
+    no file editor, unresolved path, read error, empty file — produces an explicit honest note).
+    `PromptBuilder.Build`/`BuildFromText` take an optional `codeContext` section (inserted after
+    events, before the closing question; null = step-6 output unchanged) + `CodeWasTruncated`.
+  - App: `Services/VsCodeService` — `EnumWindows`/`GetWindowText`/`IsWindowVisible`/
+    `GetForegroundWindow` added to `NativeMethods`; foreground VS Code window wins, else topmost
+    in Z-order. Path resolution order: (1) captured error's own path when it names the same file
+    and exists; (2) folder hint from title → `%APPDATA%\Code\User\workspaceStorage\<hash>\
+    workspace.json` `"folder"` file-URI (→ local path via `Uri.LocalPath`, strip leading `/`
+    before drive letter — verified) matched on last segment, newest `workspace.json` wins;
+    (3) unresolved → section says so. Files > 5 MB skipped; never throws. MainWindow parses the
+    error ONCE (the detector needs it), reads code context via `Task.Run`, status line reports
+    what was found.
+  - Tests: +13 `VsCodeTitleParserTests`, +16 `CodeContextFormatterTests` (degradations, windowing/
+    clamping, budget truncation w/ closed fence, fence languages, `SelectErrorLine`) + 3
+    `PromptBuilder` code-section integration tests. Total 114/114 pass. One real bug caught by a
+    test: `SelectErrorLine` treated same-NAME-different-directory paths as the same file; now a
+    full path equality is required when the resolved path is known.
+  - **Verified end-to-end (harness `prompt-copy-test-step7.ps1`, both modes):** with VS Code open
+    on `vscode-test\sample.cs` (13 lines, `// boom` at line 10): mode `path` — error text carries
+    the full path → resolved via error path, snippet says "Around line 10 of 13", fence
+    ` ```csharp `, line 10 content in clipboard; mode `workspace` — error text has no path →
+    resolved inside workspace via workspaceStorage, whole file shown. App window stayed open 11s;
+    build clean (0 warn/0 err).
+  - Known limitation (accepted for MVP): VS Code titles contain file/folder NAMES only. A file
+    outside any open folder AND with no path in the captured error stays unresolved (the section
+    says so). `storage.json`'s `recentlyOpenedPathsList` was checked and rejected (empty/absent).
+
 ## In progress
 
-- Build order per `AGENTS.md`. Steps 1–6 complete and running.
+- Build order per `AGENTS.md`. Steps 1–7 complete and running.
 
 ## Next
 
@@ -117,8 +153,7 @@ Running log so a new session can continue from here. Update after every step.
 4. ~~Step 4~~ — done (see above).
 5. ~~Step 5~~ — done (see above).
 6. ~~Step 6~~ — done (see above).
-7. **Step 7:** VS Code detector — find the VS Code window, read the file name from its title,
-   read that file (around the error line if known), within the code truncation limit.
+7. ~~Step 7~~ — done (see above).
 8. Then stop and let the owner review before steps 8–12 (system info, LLM client, history,
    tray, publish).
 
