@@ -32,7 +32,7 @@ Local history and logs live under `%LOCALAPPDATA%\DebugContextBuilder\`.
 
 ## Current status
 
-Build steps 1–7 of `AGENTS.md` are done and running:
+Build steps 1–9 of `AGENTS.md` are done and running:
 
 1. Project skeleton (3-project solution), `App.xaml` resources, logging, crash handlers.
 2. JSON settings + Settings window (server URL, model, truncation limits, timeout).
@@ -53,8 +53,16 @@ Build steps 1–7 of `AGENTS.md` are done and running:
 8. System info: OS version, .NET runtime, CPU count, memory and system-disk space as a
    "System information" section in the prompt. Deliberately secret-free: no environment
    variable values, no usernames, no tokens.
+9. **Ask local AI** chat window: streams the answer from the local llama.cpp server
+   (server-sent events, plain `HttpClient` — no SDKs), shows the model's reasoning in a
+   collapsed expander and the answer live as it arrives, with a working **Cancel** button,
+   a 15-minute timeout, and follow-up questions (full history, reasoning excluded to keep
+   prompts small). If the server is not running you get a clear message — and **Copy prompt**
+   still works with no LLM at all.
 
 Capture, hotkey, and the copy-to-clipboard path are verified end-to-end against Notepad and
-VS Code; the parser, prompt builder, event formatting, code-context formatting and system-info
-formatting are covered by unit tests (126 passing). Later steps (LLM client, history, tray,
-publish) are not built yet. See `NOTES.md` for the exact state and known problems.
+VS Code; streaming chat was verified end-to-end against a local fake SSE server (streaming,
+reasoning split, follow-ups, cancel, and the server-down fallback). The parser, prompt builder,
+event/code/system-info formatting, stream parser and request builder are covered by unit tests
+(154 passing). Later steps (history, tray, publish) are not built yet. See `NOTES.md` for the
+exact state and known problems.

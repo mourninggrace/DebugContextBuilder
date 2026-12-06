@@ -86,6 +86,7 @@ public partial class MainWindow : Window
                 var built = PromptBuilder.Build(parsed, settings.MaxLogChars, events, codeSection, systemSection);
                 TxtPrompt.Text = built.Prompt;
                 BtnCopy.IsEnabled = true;
+                BtnAskAi.IsEnabled = true;
                 MainTabs.SelectedIndex = 0; // surface the Prompt tab
 
                 var status = $"Captured {text.Length} characters. ";
@@ -159,6 +160,21 @@ public partial class MainWindow : Window
     {
         var win = new SettingsWindow { Owner = this };
         win.ShowDialog();
+    }
+
+    private void OnAskAiClick(object sender, RoutedEventArgs e)
+    {
+        // Step 9: send the built prompt to the local llama.cpp server and show the streamed
+        // answer. The copy-to-clipboard button remains the no-server fallback either way.
+        var prompt = TxtPrompt.Text;
+        if (string.IsNullOrEmpty(prompt))
+        {
+            TxtStatus.Text = "Nothing to ask yet — capture an error first (Ctrl+Shift+D).";
+            return;
+        }
+
+        var win = new ChatWindow(prompt) { Owner = this };
+        win.Show();
     }
 
     /// <summary>One-line summary of what step 7 found, for the status bar.</summary>

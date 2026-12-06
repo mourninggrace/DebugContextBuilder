@@ -162,9 +162,50 @@ Running log so a new session can continue from here. Update after every step.
     "Windows 10 Pro" even for a Win11-era build — we render what the registry says, honestly.
     App window stayed open 11 s with the freshly built binary; build clean (0 warn/0 err).
 
+- **2026-12-06** — **Build step 9 done.** Streaming local-LLM chat window.
+  - Core (pure): `ChatMessage` (role + content; system/user/assistant), `LlmStreamParser`
+    (incremental SSE parser: handles chunks split across reads, `data: [DONE]`, ignores
+    non-JSON/comment lines; extracts `choices[0].delta.content` and `delta.reasoning_content`
+    separately), `LlmRequestBuilder` (builds the `/chat/completions` JSON body: model,
+    messages, `stream: true`, temperature 0.2 — via `System.Text.Json`, no SDKs).
+  - App: `Services/LlmClient` — one static `HttpClient` (`Timeout = InfiniteTimeSpan`; the
+    per-request 15-min limit comes from a linked CTS so the static client never fires a spurious
+    timeout). Reads the SSE stream line-by-line, invokes `onDelta` inline (caller marshals to
+    the UI thread). Failures map to `LlmServerUnavailableException` with a human message that
+    always mentions the "Copy prompt" fallback (connect refused / DNS / 404 / non-200 /
+    timeout). User Cancel rethrows `OperationCanceledException` untouched.
+  - `ChatWindow`: shows the built prompt as the first user turn; streams the answer live into a
+    scrollable TextBlock; reasoning goes into a collapsed `Expander` ("Reasoning (hidden — click
+    to expand)"); status line shows live char counts; **Cancel** button cancels mid-stream;
+    Ctrl+Enter sends a follow-up (plain Enter = newline in the follow-up box). Follow-ups send
+    full history (user + assistant answers; reasoning is EXCLUDED from history to keep prompts
+    small on the slow local model). `BtnAskAi` on MainWindow opens it (enabled once a prompt is
+    built). Errors land in the status line, not a crash.
+  - **Real bug found by the E2E harness and fixed:** delta UI lambdas are marshalled with
+    `Dispatcher.BeginInvoke`, which can run AFTER the stream finished — the queued "Answering…"
+    status overwrote the final "Done — N characters." Fix: a `_streamGeneration` counter,
+    bumped on every send and again in `finally`; queued lambdas whose generation no longer
+    matches are stale and skip the UI entirely.
+  - Tests: +28 in `LlmClientLogicTests` (parser: single/multi-chunk, split-across-reads,
+    [DONE], reasoning-only, content-only, both, malformed lines ignored; request builder:
+    JSON shape, message order, stream flag; ChatMessage basics). Total 154/154 pass.
+  - **Verified end-to-end (harness `chat-e2e-test.ps1` against a FAKE SSE server, port 18234 —
+    never touches the real server on 8080):**
+    - Phase A: hotkey capture from Notepad → prompt built → Chat window opens → first request
+      logged (`1 message(s)`) → answer streams to "Done — 32 characters." → reasoning expander
+      present (collapsed) → follow-up sends `3 message(s)` (user/assistant/user; reasoning
+      excluded) → second turn completes → Cancel mid-stream sets "Cancelled." and re-enables Send.
+    - Phase B (nothing listening on the port): status shows "Could not reach the local LLM
+      server at http://127.0.0.1:18234/v1. Is llama-server running? You can still use "Copy
+      prompt"…"; app stays alive; **Copy prompt works with the server off** — log confirms
+      "Prompt copied to clipboard (949 characters)."
+    - App window alive 11 s after the final build; build clean (0 warn/0 err); log contains no
+      unhandled exceptions (the one ERROR entry is the expected, handled
+      `LlmServerUnavailableException` from Phase B, logged with stack for debugging).
+
 ## In progress
 
-- Build order per `AGENTS.md`. Steps 1–8 complete and running.
+- Build order per `AGENTS.md`. Steps 1–9 complete and running.
 
 ## Next
 
@@ -176,7 +217,8 @@ Running log so a new session can continue from here. Update after every step.
 6. ~~Step 6~~ — done (see above).
 7. ~~Step 7~~ — done (see above).
 8. ~~Step 8~~ — done (see above).
-9. Then stop and let the owner review before steps 9–12 (LLM client, history, tray, publish).
+9. ~~Step 9~~ — done (see above). Then stop and let the owner review before steps 10–12
+   (SQLite history, tray icon, publish + desktop shortcut).
 
 ## Known problems / decisions
 
@@ -220,3 +262,19 @@ Running log so a new session can continue from here. Update after every step.
   correct, not a formatting bug.
 - The 30-minute window lives in `EventLogService.Window`; `EventLogFormatter.FormatSection`'s
   default text "last 30 minutes" describes the same window and must be kept in sync by hand.
+- **WPF `Dispatcher.BeginInvoke` ordering trap (step 9):** a queued UI lambda can run AFTER the
+  `await` that started it has completed. Never let streaming callbacks write final-state UI
+  ("Done…") unconditionally — use a generation counter and drop stale lambdas (see
+  `ChatWindow._streamGeneration`).
+- **UIA harness quirks (step 9):** `RootElement.FindFirst` and Win32 `FindWindow` both failed to
+  locate the Chat window; reliable approach is `EnumWindows` title match +
+  `AutomationElement.FromHandle`. WPF `Expander` surfaces as UIA ControlType **Group** (not
+  Expander) — match by name prefix. PowerShell 7 needs `[IntPtr]::Zero`, not `IntPtr::Zero`.
+  Console output rendered `…`/`—` as `.`/`-` — a codepage artifact of the dump script only;
+  the source files and app text are correct Unicode (verify against source/log, not console).
+- Packaged Notepad intermittently ignores the first injected Ctrl+A/Ctrl+C after launch; the
+  step-9 harness retries the capture up to 3 times before failing (Phase B hit this once —
+  harness flake, not an app bug).
+- Step 9 E2E must never test destructively against the shared llama-server on 8080: the harness
+  uses a local fake SSE server (`fake-llm-server.ps1`, ~8 s per response, deterministic
+  reasoning/answer split) and a dead port for the "server not running" path.

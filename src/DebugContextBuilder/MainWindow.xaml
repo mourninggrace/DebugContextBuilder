@@ -18,6 +18,8 @@
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                 <Button x:Name="BtnCopy" Content="Copy prompt" Click="OnCopyClick"
                         Padding="16,6" IsEnabled="False" />
+                <Button x:Name="BtnAskAi" Content="Ask local AI" Click="OnAskAiClick"
+                        Padding="16,6" Margin="8,0,0,0" IsEnabled="False" />
                 <Button Content="Settings…" Click="OnSettingsClick" Padding="16,6" Margin="8,0,0,0" />
             </StackPanel>
         </DockPanel>
