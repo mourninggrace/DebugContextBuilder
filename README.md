@@ -32,6 +32,13 @@ Local history and logs live under `%LOCALAPPDATA%\DebugContextBuilder\`.
 
 ## Current status
 
-**Initial setup only** — repository scaffold (this README, `.gitignore`, `NOTES.md`, `AGENTS.md`).
-The application code does not exist yet, so the build/publish commands above will start working
-once build step 1 (project skeleton) lands. See `NOTES.md` for the exact state.
+Build steps 1–3 of `AGENTS.md` are done and running:
+
+1. Project skeleton (3-project solution), `App.xaml` resources, logging, crash handlers.
+2. JSON settings + Settings window (server URL, model, truncation limits, timeout).
+3. Clipboard capture via `SendInput` Ctrl+C (save/restore) + global hotkey **Ctrl+Shift+D**
+   (`RegisterHotKey`); captured text shown in the main window.
+
+Capture and hotkey are verified end-to-end against Notepad. Later steps (error parser, prompt
+builder, Event Viewer, VS Code detector, system info, LLM client, history, tray, publish) are not
+built yet. See `NOTES.md` for the exact state and known problems.

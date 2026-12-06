@@ -34,16 +34,29 @@ Running log so a new session can continue from here. Update after every step.
     cleanly; log shows settings loaded with correct defaults. Settings window rendering proves
     the XAML resource crash from attempt #1 is avoided.
 
+- **2026-12-05** — **Build step 3 done.** Clipboard capture + global hotkey Ctrl+Shift+D.
+  - Core: `CaptureResult`/`CaptureOutcome` + `CaptureDetector` (pure, testable decision logic).
+  - App: `Services/NativeMethods` (P/Invoke: `RegisterHotKey`/`UnregisterHotKey`, `SendInput`
+    with the full `INPUT` union), `Services/HotkeyManager` (hooks the window's `HwndSource`
+    WndProc, registers Ctrl+Shift+D with `MOD_NOREPEAT`), `Services/ClipboardCaptureService`
+    (snapshot clipboard → clear → `SendInput` Ctrl+C → poll up to 1.5s → restore). MainWindow
+    now shows the captured text in a read-only box plus a status line, and fires capture on the
+    hotkey.
+  - Tests: +11 `CaptureDetectorTests`. Total 22/22 pass.
+  - **Verified end-to-end in Notepad:** opened Notepad with known text, selected it, fired
+    Ctrl+Shift+D; app logged "Hotkey Ctrl+Shift+D pressed." then "Captured 65 characters", and
+    the captured text matched the Notepad selection exactly (test marker present). Window stayed
+    open 12s. Build clean, 22/22 tests.
+
 ## In progress
 
-- Build order per `AGENTS.md`. Steps 1–2 complete and running.
+- Build order per `AGENTS.md`. Steps 1–3 complete and running.
 
 ## Next
 
 1. ~~Step 1~~ — done.
-2. ~~Step 2~~ — done (see above).
-3. **Step 3:** clipboard capture (`SendInput` Ctrl+C, save/restore clipboard), hotkey
-   Ctrl+Shift+D via `RegisterHotKey`, show captured text. Verify in Notepad.
+2. ~~Step 2~~ — done.
+3. ~~Step 3~~ — done (see above).
 4. Then stop and let the owner review before steps 4–12 (parser, prompt builder, Event
    Viewer, VS Code detector, system info, LLM client, history, tray, publish).
 
@@ -63,3 +76,10 @@ Running log so a new session can continue from here. Update after every step.
   the app be run/verified headlessly. Normal use is MainWindow → "Settings…" (modal dialog).
   Both show the same `SettingsWindow`, which is why it no longer sets `DialogResult` (safe for
   both modal and modeless display).
+- `SendInput` requires the FULL `INPUT` struct (union of MOUSEINPUT/KEYBDINPUT/HARDWAREINPUT,
+  `Marshal.SizeOf` = 40 on x64). Declaring the union with only `KEYBDINPUT` gives 32 bytes and
+  SendInput silently returns 0 (no input delivered). `NativeMethods.INPUT` is correct; keep it.
+- Automated capture testing needs the target window focused. From a background shell,
+  `SetForegroundWindow` alone fails; tapping Alt via `SendInput` first unlocks the foreground
+  switch. Windows 11 Notepad is a packaged app, so find its real window via
+  `Get-Process notepad | ? MainWindowHandle -ne 0`, not `Start-Process`'s return value.

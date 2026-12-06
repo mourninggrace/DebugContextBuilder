@@ -6,31 +6,33 @@
         xmlns:local="clr-namespace:DebugContextBuilder"
         mc:Ignorable="d"
         Title="Debug Context Builder"
-        Height="420" Width="640"
+        Height="480" Width="720"
         Background="{StaticResource WindowBackgroundBrush}">
     <DockPanel>
-        <!-- Bottom bar -->
-        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal"
-                    HorizontalAlignment="Right" Margin="12">
-            <Button Content="Settings…" Click="OnSettingsClick" Padding="16,6" />
-        </StackPanel>
+        <!-- Bottom bar: status (left) + Settings (right) -->
+        <DockPanel DockPanel.Dock="Bottom" LastChildFill="False" Margin="12,6,12,12">
+            <TextBlock x:Name="TxtStatus" DockPanel.Dock="Left"
+                       Text="Ready. Highlight an error, then press Ctrl+Shift+D."
+                       VerticalAlignment="Center"
+                       Foreground="{StaticResource TextMutedBrush}" />
+            <Button DockPanel.Dock="Right" Content="Settings…"
+                    Click="OnSettingsClick" Padding="16,6" />
+        </DockPanel>
 
-        <!-- Centered placeholder content -->
-        <Grid>
-            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                <TextBlock Text="Debug Context Builder"
-                           FontSize="24" FontWeight="SemiBold"
-                           Foreground="{StaticResource TextPrimaryBrush}"
-                           HorizontalAlignment="Center" />
-                <TextBlock Text="Highlight an error, press Ctrl+Shift+D."
-                           Margin="0,12,0,0" FontSize="14"
-                           Foreground="{StaticResource TextMutedBrush}"
-                           HorizontalAlignment="Center" />
-                <TextBlock Text="Skeleton build - steps 3+ coming next."
-                           Margin="0,4,0,0" FontSize="12"
-                           Foreground="{StaticResource TextMutedBrush}"
-                           HorizontalAlignment="Center" />
-            </StackPanel>
-        </Grid>
+        <!-- Main area: instructions + captured text -->
+        <DockPanel Margin="12,12,12,0">
+            <TextBlock DockPanel.Dock="Top"
+                       Text="Highlight an error in any app, then press Ctrl+Shift+D."
+                       Margin="0,0,0,8" FontSize="14"
+                       Foreground="{StaticResource TextPrimaryBrush}" />
+            <TextBox x:Name="TxtCaptured"
+                     IsReadOnly="True"
+                     AcceptsReturn="True"
+                     TextWrapping="Wrap"
+                     VerticalScrollBarVisibility="Auto"
+                     FontFamily="Consolas" FontSize="12"
+                     Foreground="{StaticResource TextPrimaryBrush}"
+                     Background="{StaticResource PanelBackgroundBrush}" />
+        </DockPanel>
     </DockPanel>
 </Window>
