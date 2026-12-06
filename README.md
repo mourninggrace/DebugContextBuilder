@@ -11,7 +11,12 @@ Highlight an error anywhere (Notepad, VS Code, a terminal), press **Ctrl+Shift+D
   (OpenAI-compatible API at `http://127.0.0.1:8080/v1`, model `qwen4-35b-a3b`).
 
 **Prompt-only:** it never runs, applies or auto-executes fixes. No cloud services, no telemetry,
-no API keys. Full spec: [`AGENTS.md`](AGENTS.md). Progress: [`NOTES.md`](NOTES.md).
+no API keys.
+
+**New to the app? Start with the [`USER-MANUAL.md`](USER-MANUAL.md)** — what it does, how to use
+every feature, troubleshooting, and how it works under the hood.
+
+Full spec: [`AGENTS.md`](AGENTS.md). Progress: [`NOTES.md`](NOTES.md).
 
 ## Build
 
