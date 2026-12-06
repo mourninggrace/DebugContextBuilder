@@ -246,9 +246,58 @@ Running log so a new session can continue from here. Update after every step.
       "Deleted …" status before `Refresh()` overwrote it.
     - Build clean (0 warn/0 err); app RUN after the final build — window alive 12 s.
 
+- **2026-12-06** — **Build step 11 done.** Tray icon + notifications.
+  - `tools/make-app-icon.ps1` (pwsh + System.Drawing, committed for provenance) generates
+    `src/DebugContextBuilder/Assets/app.ico`: dark #1E1E1E rounded square, accent #2D7DD2 border,
+    white Consolas `{}`; multi-size ICO (16/24/32/48/64) with PNG entries. The .ico is committed;
+    re-run the script to regenerate.
+  - csproj: `UseWindowsForms` + `ApplicationIcon` + the icon as `EmbeddedResource` (loaded from
+    the manifest at runtime so it survives single-file publish). WinForms' implicit global usings
+    collide with WPF (`Application`, `KeyEventArgs`, `Brush`, `FontFamily` …) — removed with
+    `<Using Remove="System.Windows.Forms" />` and `<Using Remove="System.Drawing" />`; TrayService
+    adds `using System.Windows.Forms;` explicitly.
+  - `Services/TrayService` (singleton, like Settings/HistoryService): WinForms `NotifyIcon` with
+    ContextMenuStrip **Open / Settings… / Exit**, double-click = Open. Every balloon is logged as
+    `Notification shown: …` (the E2E hook). `IsExiting` flag lets MainWindow.Closing allow a real
+    close during tray Exit; `Dispose()` from App.OnExit. Icon load falls back to
+    `SystemIcons.Application` — a cosmetic failure never crashes the app. Open/Settings find the
+    existing MainWindow (or create one when started with `--settings`) and bring it to front with a
+    Topmost blip before showing secondary windows.
+  - MainWindow: closing the window now **hides it to the tray** instead of exiting (cancel
+    `Closing`, `Hide()`, ~2 s balloon) — the hotkey is registered on the window's HWND so
+    Ctrl+Shift+D keeps working while hidden. Hotkey while hidden captures FIRST (showing the
+    window first would steal the selection), then re-shows via `ShowFromTray()`. If tray creation
+    failed, closing behaves normally (never hidden somewhere unreachable). Tray Exit →
+    `IsExiting = true` → `Application.Shutdown()`.
+  - ChatWindow notifications (only when the chat window is NOT active/visible —
+    `ShowNotificationWhenDistracted`): "Answer ready" after a completed turn, "Local AI server
+    unreachable" on `LlmServerUnavailableException`, "Chat request failed" on generic errors,
+    "History save failed" when `PersistSession` throws.
+  - Tests: unchanged, **173/173** pass (tray code is Win32/UI glue; pure logic untouched).
+  - **Verified end-to-end (harness `tray-e2e-test.ps1`, fake SSE server on 18234, real
+    history.db moved aside/restored):**
+    - Phase 1: "Tray icon created" logged; Alt+F4 → process ALIVE, window not visible,
+      "Main window hidden to the tray" + balloon logged. PASS.
+    - Phase 2: hotkey while hidden → capture succeeds AND "Main window shown (was hidden in the
+      tray)." logged, window visible again. PASS (capture flaked on attempt 1 as usual, passed on
+      attempt 2 — known Notepad quirk).
+    - Phase 3: answer completes with Notepad in the foreground (chat NOT active) → exactly one
+      "Notification shown: Answer ready …" line + session saved. PASS.
+    - Phase 4 (best effort, tray right-click → Exit): NOT verified by UIA. Diagnostics
+      (`tray-diag*.ps1`) show the Win11 taskbar hides new tray icons behind the "Show Hidden
+      Icons" chevron, and a synthetic `SendInput` click on the chevron does not open the overflow
+      flyout (no flyout window appears in `EnumWindows` afterwards), so the icon is unreachable
+      for automation. **Owner must click tray → Exit manually at review** to confirm shutdown.
+      Everything else (menu contents, IsExiting path) is straightforward code reviewed above.
+    - Build clean (0 warn/0 err); app RUN after the build — window alive 12 s with the tray icon
+      loaded from the embedded resource.
+  - Out of scope for step 11 (documented): no settings toggle for notifications; no
+    single-instance guard (a second instance would fight over the hotkey — RegisterHotKey simply
+    fails for the second one, which MainWindow already reports in the status line).
+
 ## In progress
 
-- Build order per `AGENTS.md`. Steps 1–10 complete and running.
+- Build order per `AGENTS.md`. Steps 1–11 complete and running.
 
 ## Next
 
@@ -261,8 +310,9 @@ Running log so a new session can continue from here. Update after every step.
 7. ~~Step 7~~ — done (see above).
 8. ~~Step 8~~ — done (see above).
 9. ~~Step 9~~ — done (see above).
-10. ~~Step 10~~ — done (see above). Then stop and let the owner review before steps 11–12
-    (tray icon, publish + desktop shortcut).
+10. ~~Step 10~~ — done (see above).
+11. ~~Step 11~~ — done (see above). Then stop and let the owner review before step 12
+    (polish, single-file publish, desktop shortcut). Owner to confirm tray → Exit manually.
 
 ## Known problems / decisions
 
@@ -334,3 +384,12 @@ Running log so a new session can continue from here. Update after every step.
 - Reopened chat sessions must explicitly enable the send button: `BtnSend` ships disabled in
   XAML and only the live-send path (`SetStreamingUi`) enables it — a fresh reopen path that
   forgets this silently makes follow-ups impossible (found by the step-10 harness).
+- **Step 11 Win11 tray lessons:** new NotifyIcon icons land in the taskbar overflow behind the
+  "Show Hidden Icons" chevron, and a synthetic `SendInput` click on that chevron does NOT open
+  the overflow flyout (verified with `EnumWindows` — no flyout window appears). UIA can therefore
+  not right-click our tray icon; tray Exit must be verified by a human click. The app-side tray
+  behavior itself (create, hide-to-tray, re-show, balloons) is fully harness-verified.
+- `UseWindowsForms` in a WPF project pulls in implicit global usings for `System.Windows.Forms`
+  AND `System.Drawing`, which collide with WPF types (`Application`, `KeyEventArgs`, `Brush`,
+  `FontFamily` → CS0104). Fix: `<Using Remove="…"/>` for both; add explicit usings only where
+  needed (TrayService).

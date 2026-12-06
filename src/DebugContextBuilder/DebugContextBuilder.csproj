@@ -14,6 +14,18 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
+    <!-- Step 11: the tray icon uses the WinForms NotifyIcon (AGENTS.md allows this in a WPF app). -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- WinForms' implicit global using collides with WPF (Application, KeyEventArgs, ...);
+         TrayService.cs adds 'using System.Windows.Forms;' explicitly where it needs it. -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+    <!-- Embedded so the tray icon survives single-file publish (loaded from the manifest). -->
+    <EmbeddedResource Include="Assets\app.ico" />
+  </ItemGroup>
 
 </Project>

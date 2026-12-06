@@ -195,6 +195,13 @@ public partial class ChatWindow : Window
             TxtChatStatus.Text = $"Done — {answer.Length} characters.";
             AppLogger.Info($"Chat turn completed ({answer.Length} chars of answer, {reasoning.Length} chars of reasoning).");
             PersistSession();
+
+            // Step 11: the local model can take minutes; if the user switched away meanwhile,
+            // tell them the answer is ready (no balloon when they are already watching).
+            TrayService.Instance.ShowNotificationWhenDistracted(
+                this,
+                "Answer ready",
+                $"The local AI answered ({answer.Length} characters). Open the chat window to read it.");
         }
         catch (OperationCanceledException)
         {
@@ -206,11 +213,19 @@ public partial class ChatWindow : Window
             // The copy-to-clipboard path in MainWindow is the fallback; say so here too.
             TxtChatStatus.Text = ex.Message;
             AppLogger.Error("Chat request failed.", ex);
+            TrayService.Instance.ShowNotificationWhenDistracted(
+                this,
+                "Local AI server unreachable",
+                "The local LLM server did not answer. \"Copy prompt\" in the chat window still works.");
         }
         catch (Exception ex)
         {
             TxtChatStatus.Text = $"Request failed: {ex.Message} (see log).";
             AppLogger.Error("Chat request failed unexpectedly.", ex);
+            TrayService.Instance.ShowNotificationWhenDistracted(
+                this,
+                "Chat request failed",
+                "The request failed — see the chat window and app.log for details.");
         }
         finally
         {
@@ -266,6 +281,10 @@ public partial class ChatWindow : Window
         {
             AppLogger.Error("Failed to save the chat session to history.", ex);
             TxtChatStatus.Text = "Done — but saving to history failed (see log).";
+            TrayService.Instance.ShowNotificationWhenDistracted(
+                this,
+                "History save failed",
+                "The chat finished but could not be saved to history (see log).");
         }
     }
 

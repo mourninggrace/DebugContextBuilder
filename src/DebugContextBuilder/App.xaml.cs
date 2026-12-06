@@ -24,6 +24,10 @@ public partial class App : Application
         AppLogger.Initialize();
         AppLogger.Info("Debug Context Builder starting.");
 
+        // Step 11: tray icon (Open / Settings… / Exit) + balloon notifications. Created on
+        // the UI thread, which also owns the message pump NotifyIcon needs.
+        TrayService.Instance.Initialize();
+
         // Decide which window to show. Default is the main window; the
         // --settings flag opens the Settings window directly (useful for
         // verifying the settings UI renders without a resource error).
@@ -36,6 +40,7 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         AppLogger.Info("Debug Context Builder exiting.");
+        TrayService.Instance.Dispose();
         base.OnExit(e);
     }
 

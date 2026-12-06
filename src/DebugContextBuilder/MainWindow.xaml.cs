@@ -22,6 +22,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         SourceInitialized += OnSourceInitialized;
+        Closing += OnClosing;
         Closed += OnClosed;
         _hotkey.HotkeyPressed += OnHotkeyPressed;
     }
@@ -40,6 +41,46 @@ public partial class MainWindow : Window
         _hotkey.Detach();
     }
 
+    // ---- step 11: tray residency ---------------------------------------------------------------
+
+    /// <summary>
+    /// Closing the main window hides it to the tray instead of exiting: the global hotkey
+    /// stays registered (it lives on this window's handle) and the app keeps answering
+    /// Ctrl+Shift+D from anywhere. A real exit happens only via the tray menu's Exit item
+    /// (which sets <see cref="TrayService.IsExiting"/> before shutting the app down).
+    /// If the tray itself could not be created, closing behaves normally — the app is never
+    /// hidden somewhere the user cannot reach it.
+    /// </summary>
+    private void OnClosing(object? sender, System.ComponentModel.CancelEventArgs e)
+    {
+        if (TrayService.Instance.IsExiting || !TrayService.Instance.IsTrayAvailable)
+        {
+            return; // real shutdown (or no tray): allow the window to close.
+        }
+
+        e.Cancel = true;
+        Hide();
+        AppLogger.Info("Main window hidden to the tray (hotkey Ctrl+Shift+D still works).");
+        TrayService.Instance.ShowNotification(
+            "Debug Context Builder",
+            "Still running in the tray. Press Ctrl+Shift+D anywhere; Exit via the tray icon.");
+    }
+
+    /// <summary>Shows the window again after it was hidden to the tray (hotkey / tray Open).</summary>
+    private void ShowFromTray()
+    {
+        Show();
+        if (WindowState == WindowState.Minimized)
+        {
+            WindowState = WindowState.Normal;
+        }
+
+        Topmost = true; // blip: reliably beats the foreground window's activation lock
+        Activate();
+        Topmost = false;
+        AppLogger.Info("Main window shown (was hidden in the tray).");
+    }
+
     private async void OnHotkeyPressed()
     {
         AppLogger.Info("Hotkey Ctrl+Shift+D pressed.");
@@ -47,6 +88,11 @@ public partial class MainWindow : Window
         {
             return;
         }
+
+        // Step 11: remember whether the window is hidden in the tray. It is re-shown AFTER
+        // the capture — activating our window first would steal the selection from the app
+        // the hotkey was pressed in.
+        bool wasHidden = !IsVisible || WindowState == WindowState.Minimized;
 
         _isCapturing = true;
         try
@@ -130,6 +176,11 @@ public partial class MainWindow : Window
         finally
         {
             _isCapturing = false;
+        }
+
+        if (wasHidden)
+        {
+            ShowFromTray();
         }
     }
 
