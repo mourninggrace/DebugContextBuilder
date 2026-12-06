@@ -60,9 +60,27 @@ Running log so a new session can continue from here. Update after every step.
   - **Verified:** build clean (0 warn/0 err); 42/42 tests; app RUN — window stayed open 12s and
     closed cleanly (no startup regression; Core is referenced by the WPF exe).
 
+- **2026-12-05** — **Build step 5 done.** Structured prompt builder + copy-to-clipboard.
+  - Core: `PromptBuilder` (`PromptBuildResult`, `Build`, `BuildFromText`, `Instruction`) — builds a
+    self-contained prompt (instruction + `## Detected error` summary + `## Stack trace` +
+    `## Error text` + closing question) so copy-paste works with no app/LLM. Truncates the error
+    text at `maxErrorChars` (from `SettingsService.MaxLogChars`) and appends a note telling the
+    user what was cut; `maxErrorChars < 1` is clamped to 1. Pure logic, no Win32.
+  - App: MainWindow reworked to a `TabControl` — "Prompt" tab (read-only built prompt) and
+    "Captured text" tab. On capture it parses + builds the prompt, enables a **"Copy prompt"**
+    button (`Clipboard.SetText`, works with the LLM server off), and the status line reports
+    truncation when it happened. Added an `IsEnabled=False` dim trigger to the base Button style.
+  - Tests: +15 `PromptBuilderTests` (structure/sections, instruction present, truncation incl.
+    exactly-at-limit and body-length, clamped-zero, empty/blank guards, language labels).
+    Total 57/57 pass.
+  - **Verified end-to-end:** captured a known error in Notepad (65 chars), the built 511-char
+    prompt was copied to the clipboard via the Copy button and read back — it contains the test
+    marker, the `## Detected error` header, and the instruction. Clipboard correctly empty after
+    capture (restore works). Window stayed open; build clean (0 warn/0 err); 57/57 tests.
+
 ## In progress
 
-- Build order per `AGENTS.md`. Steps 1–4 complete and running.
+- Build order per `AGENTS.md`. Steps 1–5 complete and running.
 
 ## Next
 
@@ -70,10 +88,11 @@ Running log so a new session can continue from here. Update after every step.
 2. ~~Step 2~~ — done.
 3. ~~Step 3~~ — done (see above).
 4. ~~Step 4~~ — done (see above).
-5. **Step 5:** prompt builder — structured template that fits the truncation limits, with a
-   "copy to clipboard" action. Pure Core logic + tests; wire a Copy button into MainWindow.
-6. Then stop and let the owner review before steps 6–12 (Event Viewer, VS Code detector, system
-   info, LLM client, history, tray, publish).
+5. ~~Step 5~~ — done (see above).
+6. **Step 6:** Event Viewer reader (`System.Diagnostics.Eventing.Reader`), Application + System
+   logs, Error/Warning, last 30 min, deduplicated — folded into the built prompt.
+7. Then stop and let the owner review before steps 7–12 (VS Code detector, system info, LLM
+   client, history, tray, publish).
 
 ## Known problems / decisions
 
@@ -103,3 +122,8 @@ Running log so a new session can continue from here. Update after every step.
   the path to a drive letter or `/`, else it swallows the leading `at Namespace.Method() in `
   text of a stack frame; (2) any `^`-anchored frame pattern needs `RegexOptions.Multiline`, else
   frames after the first line are invisible and C# misclassifies as Generic.
+- Capture/hotkey test harnesses are flaky if a previous run left a Notepad or app instance alive
+  or a stale `app.log`: always `Stop-Process` both and delete the log before a fresh run, and
+  confirm `GetForegroundWindow() -eq $notepad.MainWindowHandle` right before sending Ctrl+A. A
+  failed first attempt at step 5 was leftover state, not a code regression (the step-3 harness
+  captured fine against the same build).

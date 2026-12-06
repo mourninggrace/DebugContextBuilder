@@ -42,6 +42,12 @@
             <Setter Property="Padding" Value="12,6" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="FontSize" Value="13" />
+            <Style.Triggers>
+                <!-- Dim disabled buttons (e.g. "Copy prompt" before anything is captured). -->
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Opacity" Value="0.45" />
+                </Trigger>
+            </Style.Triggers>
         </Style>
     </Application.Resources>
 </Application>

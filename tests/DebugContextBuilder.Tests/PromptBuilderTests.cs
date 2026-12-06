@@ -1,0 +1,159 @@
+using DebugContextBuilder.Core;
+using Xunit;
+
+namespace DebugContextBuilder.Tests;
+
+public class PromptBuilderTests
+{
+    // A realistic C# error used across several tests.
+    private const string CSharpError = """
+        Unhandled exception. System.NullReferenceException: Object reference not set to an instance of an object.
+           at MyApp.Program.Main() in C:\src\App\Program.cs:line 42
+           at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+        """;
+
+    // ---- Structure -------------------------------------------------------------------
+
+    [Fact]
+    public void Build_ContainsInstructionAndClosingQuestion()
+    {
+        var result = PromptBuilder.BuildFromText(CSharpError, maxErrorChars: 4000);
+
+        Assert.StartsWith(PromptBuilder.Instruction, result.Prompt);
+        Assert.Contains("Based on the above, what is the most likely cause and how do I fix it?", result.Prompt);
+    }
+
+    [Fact]
+    public void Build_IncludesStructuredSummary()
+    {
+        var result = PromptBuilder.BuildFromText(CSharpError, maxErrorChars: 4000);
+
+        Assert.Contains("## Detected error", result.Prompt);
+        Assert.Contains("- Language: C#", result.Prompt);
+        Assert.Contains("- Type: System.NullReferenceException", result.Prompt);
+        Assert.Contains("- Message: Object reference not set to an instance of an object.", result.Prompt);
+        Assert.Contains("- Location: C:\\src\\App\\Program.cs:42", result.Prompt);
+    }
+
+    [Fact]
+    public void Build_IncludesStackTraceSectionWhenPresent()
+    {
+        var result = PromptBuilder.BuildFromText(CSharpError, maxErrorChars: 4000);
+
+        Assert.Contains("## Stack trace", result.Prompt);
+        Assert.Contains("MyApp.Program.Main", result.Prompt);
+    }
+
+    [Fact]
+    public void Build_OmitsStackTraceSectionWhenAbsent()
+    {
+        // Plain text has no stack frames.
+        var result = PromptBuilder.BuildFromText("Something went wrong", maxErrorChars: 4000);
+
+        Assert.DoesNotContain("## Stack trace", result.Prompt);
+    }
+
+    [Fact]
+    public void Build_IncludesRawErrorTextSection()
+    {
+        var result = PromptBuilder.BuildFromText(CSharpError, maxErrorChars: 4000);
+
+        Assert.Contains("## Error text", result.Prompt);
+        // The raw text is included verbatim when it fits.
+        Assert.Contains("System.NullReferenceException", result.Prompt);
+    }
+
+    // ---- Truncation ------------------------------------------------------------------
+
+    [Fact]
+    public void Build_ShortError_IsNotTruncated()
+    {
+        var result = PromptBuilder.BuildFromText("boom", maxErrorChars: 4000);
+
+        Assert.False(result.WasTruncated);
+        Assert.Equal(4, result.OriginalLength);
+        Assert.Equal(4, result.IncludedLength);
+        Assert.DoesNotContain("truncated", result.Prompt, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Build_LongError_IsTruncatedWithVisibleNote()
+    {
+        var longText = new string('x', 5000);
+        var result = PromptBuilder.BuildFromText(longText, maxErrorChars: 1000);
+
+        Assert.True(result.WasTruncated);
+        Assert.Equal(5000, result.OriginalLength);
+        Assert.Equal(1000, result.IncludedLength);
+        // The prompt must say, in plain words, that text was truncated and how much.
+        Assert.Contains("error text truncated", result.Prompt, StringComparison.Ordinal);
+        Assert.Contains("showing first 1000 of 5000 characters", result.Prompt, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Build_TruncatedBody_IsExactlyMaxCharsLong()
+    {
+        var longText = new string('y', 3000);
+        const int max = 500;
+        var result = PromptBuilder.BuildFromText(longText, maxErrorChars: max);
+
+        // Slice out the "## Error text" body (between the header and the truncation note) and
+        // confirm it is exactly `max` characters — the cut happens at the limit, no more.
+        const string header = "## Error text\n";
+        const string note = "\n\n[… error text truncated:";
+        var start = result.Prompt.IndexOf(header, StringComparison.Ordinal) + header.Length;
+        var noteIdx = result.Prompt.IndexOf(note, StringComparison.Ordinal);
+        var body = result.Prompt[start..noteIdx];
+
+        Assert.Equal(max, body.Length);
+        Assert.Equal(new string('y', max), body);
+    }
+
+    [Fact]
+    public void Build_ExactlyAtLimit_IsNotTruncated()
+    {
+        var text = new string('z', 1000);
+        var result = PromptBuilder.BuildFromText(text, maxErrorChars: 1000);
+
+        Assert.False(result.WasTruncated);
+        Assert.Equal(1000, result.IncludedLength);
+    }
+
+    [Fact]
+    public void Build_NonPositiveLimit_IsClampedAndDoesNotThrow()
+    {
+        var ex = Record.Exception(() => PromptBuilder.BuildFromText("hello world", maxErrorChars: 0));
+        Assert.Null(ex);
+
+        var result = PromptBuilder.BuildFromText("hello world", maxErrorChars: 0);
+        Assert.True(result.WasTruncated);
+        Assert.Equal(1, result.IncludedLength); // clamped to 1
+    }
+
+    // ---- Guards ----------------------------------------------------------------------
+
+    [Fact]
+    public void Build_NullError_Throws()
+    {
+        Assert.Throws<ArgumentNullException>(() => PromptBuilder.Build(null!, maxErrorChars: 100));
+    }
+
+    [Fact]
+    public void BuildFromText_NullText_DoesNotThrow()
+    {
+        var ex = Record.Exception(() => PromptBuilder.BuildFromText(null, maxErrorChars: 100));
+        Assert.Null(ex);
+    }
+
+    // ---- Language labelling ----------------------------------------------------------
+
+    [Theory]
+    [InlineData("Traceback (most recent call last):\n  File \"a.py\", line 1\nValueError: x", "Python")]
+    [InlineData("TypeError: bad\n    at f (/a/b.js:1:1)", "JavaScript")]
+    [InlineData("Get-Item : nope\nAt line:1 char:1\n+ FullyQualifiedErrorId : System.IO.FileNotFoundException,X", "PowerShell")]
+    public void Build_LabelsLanguage(string errorText, string expectedLabel)
+    {
+        var result = PromptBuilder.BuildFromText(errorText, maxErrorChars: 4000);
+        Assert.Contains("- Language: " + expectedLabel, result.Prompt, StringComparison.Ordinal);
+    }
+}

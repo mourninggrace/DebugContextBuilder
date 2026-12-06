@@ -7,8 +7,9 @@ namespace DebugContextBuilder;
 
 /// <summary>
 /// Interaction logic for MainWindow.xaml.
-/// Owns the global hotkey (Ctrl+Shift+D) and the clipboard capture flow, and shows
-/// the captured text plus a status line.
+/// Owns the global hotkey (Ctrl+Shift+D) and the clipboard capture flow, builds the structured
+/// debugging prompt from the captured error (step 5), and offers a copy-to-clipboard fallback
+/// that works with no LLM running.
 /// </summary>
 public partial class MainWindow : Window
 {
@@ -54,8 +55,20 @@ public partial class MainWindow : Window
 
             if (result.Outcome == CaptureOutcome.Captured)
             {
-                TxtCaptured.Text = result.Text;
-                TxtStatus.Text = $"Captured {result.Text!.Length} characters.";
+                var text = result.Text!;
+                TxtCaptured.Text = text;
+
+                // Step 5: parse the error and build the structured prompt. The truncation limit
+                // comes from settings (MaxLogChars); the logic itself is pure Core code.
+                var maxChars = SettingsService.Instance.Current.MaxLogChars;
+                var built = PromptBuilder.BuildFromText(text, maxChars);
+                TxtPrompt.Text = built.Prompt;
+                BtnCopy.IsEnabled = true;
+                MainTabs.SelectedIndex = 0; // surface the Prompt tab
+
+                TxtStatus.Text = built.WasTruncated
+                    ? $"Captured {text.Length} characters. Prompt built (error text truncated to {built.IncludedLength} chars)."
+                    : $"Captured {text.Length} characters. Prompt ready — copy it below.";
             }
             else
             {
@@ -70,6 +83,29 @@ public partial class MainWindow : Window
         finally
         {
             _isCapturing = false;
+        }
+    }
+
+    private void OnCopyClick(object sender, RoutedEventArgs e)
+    {
+        // The copy-to-clipboard path is the no-LLM fallback: it must work with the server off.
+        var prompt = TxtPrompt.Text;
+        if (string.IsNullOrEmpty(prompt))
+        {
+            return;
+        }
+
+        try
+        {
+            Clipboard.SetText(prompt);
+            TxtStatus.Text = "Prompt copied to clipboard.";
+            AppLogger.Info($"Prompt copied to clipboard ({prompt.Length} characters).");
+        }
+        catch (Exception ex)
+        {
+            // Clipboard can be transiently locked by another process.
+            AppLogger.Error("Clipboard copy failed.", ex);
+            TxtStatus.Text = "Could not copy to clipboard (see log).";
         }
     }
 
