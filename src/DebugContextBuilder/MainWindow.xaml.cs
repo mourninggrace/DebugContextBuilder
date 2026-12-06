@@ -8,9 +8,9 @@ namespace DebugContextBuilder;
 /// <summary>
 /// Interaction logic for MainWindow.xaml.
 /// Owns the global hotkey (Ctrl+Shift+D) and the clipboard capture flow, builds the structured
-/// debugging prompt from the captured error plus recent Event Viewer context (step 6) and the
-/// file open in VS Code (step 7), and offers a copy-to-clipboard fallback that works with no
-/// LLM running.
+/// debugging prompt from the captured error plus recent Event Viewer context (step 6), the
+/// file open in VS Code (step 7) and basic system info (step 8), and offers a
+/// copy-to-clipboard fallback that works with no LLM running.
 /// </summary>
 public partial class MainWindow : Window
 {
@@ -74,11 +74,16 @@ public partial class MainWindow : Window
                 TxtStatus.Text = "Building prompt (looking for the VS Code window)…";
                 var codeContext = await Task.Run(() => VsCodeService.GetActiveCodeContext(parsed));
 
+                // Step 8: basic system info (secret-free). Background work; degrades per item.
+                TxtStatus.Text = "Building prompt (collecting system info)…";
+                var systemInfo = await Task.Run(SystemInfoService.Collect);
+
                 // Step 5: build the structured prompt. The truncation limits come from settings
                 // (MaxLogChars for text, MaxCodeChars for code); the logic is pure Core code.
                 var settings = SettingsService.Instance.Current;
                 var codeSection = CodeContextFormatter.FormatSection(codeContext, settings.MaxCodeChars);
-                var built = PromptBuilder.Build(parsed, settings.MaxLogChars, events, codeSection);
+                var systemSection = SystemInfoFormatter.FormatSection(systemInfo, settings.MaxLogChars);
+                var built = PromptBuilder.Build(parsed, settings.MaxLogChars, events, codeSection, systemSection);
                 TxtPrompt.Text = built.Prompt;
                 BtnCopy.IsEnabled = true;
                 MainTabs.SelectedIndex = 0; // surface the Prompt tab
@@ -101,6 +106,11 @@ public partial class MainWindow : Window
                 if (built.CodeWasTruncated)
                 {
                     status += " Code section truncated (see note in prompt).";
+                }
+
+                if (built.SystemInfoWasTruncated)
+                {
+                    status += " System info truncated (see note in prompt).";
                 }
 
                 status += " Prompt ready — copy it below.";

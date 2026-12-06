@@ -140,10 +140,31 @@ Running log so a new session can continue from here. Update after every step.
   - Known limitation (accepted for MVP): VS Code titles contain file/folder NAMES only. A file
     outside any open folder AND with no path in the captured error stays unresolved (the section
     says so). `storage.json`'s `recentlyOpenedPathsList` was checked and rejected (empty/absent).
+- **2026-12-06** — **Build step 8 done.** Basic system info in the prompt.
+  - Core (pure): `SystemInfoSnapshot` (all fields optional; `Is64BitProcess` is `bool?` so
+    unknown stays unknown — a test caught that a plain bool would lie "(32-bit process)") +
+    `SystemInfoFormatter.FormatSection` → `## System information` bullets (OS + registry edition +
+    arch, .NET runtime + bitness, CPU count, memory, system-disk free/total), `(unknown)` per
+    missing item, char budget with "[… N system info line(s) omitted …]" note.
+    `PromptBuilder` takes an optional `systemInfo` section (after the code section, before the
+    closing question; null = step-7 output unchanged) + `SystemInfoWasTruncated`.
+  - App: `Services/SystemInfoService.Collect()` — `RuntimeInformation` + registry
+    `ProductName`/`DisplayVersion` + `GC.GetGCMemoryInfo().TotalAvailableMemoryBytes` +
+    `DriveInfo` for the Windows drive. **No environment variable values, no usernames, no
+    secrets** (AGENTS.md hard rule). Every item degrades to unknown individually; never throws.
+    MainWindow collects it via `Task.Run` with its own status line.
+  - Tests: +6 `SystemInfoFormatterTests` + 3 `PromptBuilder` integration tests. Total 126/126 pass.
+  - **Verified end-to-end:** harness run with VS Code open on `sample.cs` — clipboard prompt
+    contains the full section in order (error → events → VS Code file → system info → closing
+    question), e.g. "OS: Windows 10 Pro (26H2), Microsoft Windows 10.0.26300 (X64)" / "Runtime:
+    .NET 10.0.15 (64-bit process)" / "CPU: 32 logical processor(s)" / "Memory: 63.7 GB total" /
+    "System disk: 909.6 GB free of 3814.4 GB". Note: the registry on this machine reports
+    "Windows 10 Pro" even for a Win11-era build — we render what the registry says, honestly.
+    App window stayed open 11 s with the freshly built binary; build clean (0 warn/0 err).
 
 ## In progress
 
-- Build order per `AGENTS.md`. Steps 1–7 complete and running.
+- Build order per `AGENTS.md`. Steps 1–8 complete and running.
 
 ## Next
 
@@ -154,8 +175,8 @@ Running log so a new session can continue from here. Update after every step.
 5. ~~Step 5~~ — done (see above).
 6. ~~Step 6~~ — done (see above).
 7. ~~Step 7~~ — done (see above).
-8. Then stop and let the owner review before steps 8–12 (system info, LLM client, history,
-   tray, publish).
+8. ~~Step 8~~ — done (see above).
+9. Then stop and let the owner review before steps 9–12 (LLM client, history, tray, publish).
 
 ## Known problems / decisions
 

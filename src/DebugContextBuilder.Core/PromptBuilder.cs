@@ -34,6 +34,12 @@ public sealed class PromptBuildResult
     /// omitted (false when no code section was built at all).
     /// </summary>
     public bool CodeWasTruncated { get; init; }
+
+    /// <summary>
+    /// True when the "System information" section hit its character budget and lines were
+    /// omitted (false when no system-info section was built at all).
+    /// </summary>
+    public bool SystemInfoWasTruncated { get; init; }
 }
 
 /// <summary>
@@ -60,21 +66,24 @@ public static class PromptBuilder
         string? rawText,
         int maxErrorChars,
         IReadOnlyList<EventLogEntry>? recentEvents = null,
-        CodeContextSection? codeContext = null) =>
-        Build(ErrorParser.Parse(rawText), maxErrorChars, recentEvents, codeContext);
+        CodeContextSection? codeContext = null,
+        SystemInfoSection? systemInfo = null) =>
+        Build(ErrorParser.Parse(rawText), maxErrorChars, recentEvents, codeContext, systemInfo);
 
     /// <summary>
     /// Build a prompt from an already-parsed error. When <paramref name="recentEvents"/> is
     /// provided (even if empty), a "Recent Windows events" section is inserted between the
     /// error text and the closing question; when null, no events section is built at all.
     /// <paramref name="codeContext"/> (step 7) works the same way for the "Active VS Code file"
-    /// section, which is inserted after the events section.
+    /// section, which is inserted after the events section. <paramref name="systemInfo"/>
+    /// (step 8) works the same way for "System information", inserted after the code section.
     /// </summary>
     public static PromptBuildResult Build(
         ParsedError error,
         int maxErrorChars,
         IReadOnlyList<EventLogEntry>? recentEvents = null,
-        CodeContextSection? codeContext = null)
+        CodeContextSection? codeContext = null,
+        SystemInfoSection? systemInfo = null)
     {
         ArgumentNullException.ThrowIfNull(error);
         if (maxErrorChars < 1)
@@ -151,6 +160,15 @@ public static class PromptBuilder
             codeWasTruncated = codeContext.WasTruncated;
         }
 
+        var systemInfoWasTruncated = false;
+        if (systemInfo is not null)
+        {
+            // Step 8: basic system info (secret-free). Same pattern: formatter applied the
+            // budget; record the flag for the status line.
+            sb.Append("\n\n").Append(systemInfo.Section);
+            systemInfoWasTruncated = systemInfo.WasTruncated;
+        }
+
         sb.Append("\n\nBased on the above, what is the most likely cause and how do I fix it?");
 
         return new PromptBuildResult
@@ -162,6 +180,7 @@ public static class PromptBuilder
             EventCount = eventCount,
             EventsWasTruncated = eventsWasTruncated,
             CodeWasTruncated = codeWasTruncated,
+            SystemInfoWasTruncated = systemInfoWasTruncated,
         };
     }
 

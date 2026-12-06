@@ -50,8 +50,11 @@ Build steps 1–7 of `AGENTS.md` are done and running:
    resolves its full path (captured error's path first, then VS Code's workspace storage) and
    includes its contents in the prompt — centred on the error's line when the error points at
    that file — within the configured code-character limit.
+8. System info: OS version, .NET runtime, CPU count, memory and system-disk space as a
+   "System information" section in the prompt. Deliberately secret-free: no environment
+   variable values, no usernames, no tokens.
 
 Capture, hotkey, and the copy-to-clipboard path are verified end-to-end against Notepad and
-VS Code; the parser, prompt builder, event formatting and code-context formatting are covered by
-unit tests (114 passing). Later steps (system info, LLM client, history, tray, publish) are not
-built yet. See `NOTES.md` for the exact state and known problems.
+VS Code; the parser, prompt builder, event formatting, code-context formatting and system-info
+formatting are covered by unit tests (126 passing). Later steps (LLM client, history, tray,
+publish) are not built yet. See `NOTES.md` for the exact state and known problems.

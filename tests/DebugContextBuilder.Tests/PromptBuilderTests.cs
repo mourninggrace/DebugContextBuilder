@@ -263,4 +263,49 @@ public class PromptBuilderTests
 
         Assert.True(result.CodeWasTruncated);
     }
+
+    // ---- Step 8: the system info section --------------------------------------------------
+
+    private static SystemInfoSection SampleSystemInfoSection(bool truncated = false) => new()
+    {
+        Section = "## System information\n- OS: test OS (X64)\n- CPU: 4 logical processor(s)",
+        WasTruncated = truncated,
+    };
+
+    [Fact]
+    public void Build_WithSystemInfoSection_InsertsAfterCodeBeforeClosingQuestion()
+    {
+        var events = new[] { SampleEvent(id: 1, message: "Event 1 occurred.") };
+        var result = PromptBuilder.BuildFromText(
+            CSharpError, maxErrorChars: 4000, events, SampleCodeSection(), SampleSystemInfoSection());
+
+        var eventsIdx = result.Prompt.IndexOf("## Recent Windows events", StringComparison.Ordinal);
+        var codeIdx = result.Prompt.IndexOf("## Active VS Code file", StringComparison.Ordinal);
+        var sysIdx = result.Prompt.IndexOf("## System information", StringComparison.Ordinal);
+        var closingIdx = result.Prompt.IndexOf("Based on the above", StringComparison.Ordinal);
+
+        Assert.True(eventsIdx < codeIdx);
+        Assert.True(codeIdx < sysIdx);
+        Assert.True(sysIdx < closingIdx);
+        Assert.False(result.SystemInfoWasTruncated);
+    }
+
+    [Fact]
+    public void Build_WithoutSystemInfoSection_HasNoSystemSection()
+    {
+        // Null (default) keeps the step-7 output exactly.
+        var result = PromptBuilder.BuildFromText(CSharpError, maxErrorChars: 4000);
+
+        Assert.DoesNotContain("## System information", result.Prompt);
+        Assert.False(result.SystemInfoWasTruncated);
+    }
+
+    [Fact]
+    public void Build_SystemInfoSectionTruncated_FlagPropagates()
+    {
+        var result = PromptBuilder.BuildFromText(
+            CSharpError, maxErrorChars: 4000, systemInfo: SampleSystemInfoSection(truncated: true));
+
+        Assert.True(result.SystemInfoWasTruncated);
+    }
 }
