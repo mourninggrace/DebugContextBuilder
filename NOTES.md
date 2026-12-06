@@ -295,24 +295,45 @@ Running log so a new session can continue from here. Update after every step.
     single-instance guard (a second instance would fight over the hotkey — RegisterHotKey simply
     fails for the second one, which MainWindow already reports in the status line).
 
+- **2026-12-06** — **Build step 12 done — ALL 12 STEPS COMPLETE.** Polish, single-file
+  publish, desktop shortcut.
+  - Polish pass: no TODO/FIXME markers anywhere in `src/`; UI already matches the AGENTS.md
+    "Done means" list. Only addition: `tools/make-desktop-shortcut.ps1` (committed for
+    provenance, same pattern as `make-app-icon.ps1`) — creates/refreshes
+    `Desktop\Debug Context Builder.lnk` via `WScript.Shell` COM (works fine in pwsh 7),
+    target = `publish\DebugContextBuilder.exe`, working directory = `publish\`, icon taken
+    from the exe, and it re-reads the .lnk afterwards to verify the target.
+  - Release build clean (0 warn/0 err); `dotnet test` **173/173**; run-check on the Release
+    build: window open, alive 12 s.
+  - `dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true
+    -o publish` → `publish\DebugContextBuilder.exe` (157 MB single file) plus the native
+    sidecars WPF cannot bundle into the exe (`D3DCompiler_47_cor3.dll`,
+    `wpfgfx_cor3.dll`, `PresentationNative_cor3.dll`, `PenImc_cor3.dll`,
+    `vcruntime140_cor3.dll`, `e_sqlite3.dll`). This is the expected single-file WPF layout:
+    one exe + a handful of native DLLs in the same folder — the folder is the deliverable.
+  - **Verified:** run-check on the PUBLISHED exe (window open, alive 12 s, log shows "Tray
+    icon loaded from embedded resource" — manifest resource loading survives single-file
+    publish — and "Hotkey Ctrl+Shift+D registered"); then launched via the actual desktop
+    shortcut (`Invoke-Item` on the .lnk): process alive from
+    `…\publish\DebugContextBuilder.exe`, window visible. PASS.
+  - `publish/`, `bin/`, `obj/` confirmed git-ignored (`git check-ignore`); only the tools
+    script was committed.
+
 ## In progress
 
-- Build order per `AGENTS.md`. Steps 1–11 complete and running.
+- Nothing. All 12 build steps of `AGENTS.md` are complete, verified and pushed.
 
 ## Next
 
-1. ~~Step 1~~ — done.
-2. ~~Step 2~~ — done.
-3. ~~Step 3~~ — done (see above).
-4. ~~Step 4~~ — done (see above).
-5. ~~Step 5~~ — done (see above).
-6. ~~Step 6~~ — done (see above).
-7. ~~Step 7~~ — done (see above).
-8. ~~Step 8~~ — done (see above).
-9. ~~Step 9~~ — done (see above).
-10. ~~Step 10~~ — done (see above).
-11. ~~Step 11~~ — done (see above). Then stop and let the owner review before step 12
-    (polish, single-file publish, desktop shortcut). Owner to confirm tray → Exit manually.
+- Owner review / acceptance. Remaining manual checks for the owner:
+  1. Right-click the tray icon → **Exit** (Windows 11 hides new tray icons behind the
+     "Show Hidden Icons" chevron; synthetic input cannot open that flyout — see known
+     problems below).
+  2. Real-world use: highlight an error → Ctrl+Shift+D → "Ask local AI" against the real
+     (slow, shared) llama-server on 8080.
+  3. Optional: tag `v0.1.0` once the owner confirms (never done automatically).
+- Possible future polish (explicitly out of scope so far): settings toggle for
+  notifications, single-instance guard, configurable hotkey, installer.
 
 ## Known problems / decisions
 
