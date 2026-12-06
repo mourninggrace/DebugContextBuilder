@@ -19,6 +19,15 @@ public sealed class PromptBuildResult
 
     /// <summary>How many characters of error text were kept (excluding the truncation note).</summary>
     public int IncludedLength { get; init; }
+
+    /// <summary>
+    /// Deduplicated event entries included in the prompt's "Recent Windows events" section
+    /// (0 when no events section was built, or when none were found).
+    /// </summary>
+    public int EventCount { get; init; }
+
+    /// <summary>True when the events section hit its cap/budget and entries were omitted.</summary>
+    public bool EventsWasTruncated { get; init; }
 }
 
 /// <summary>
@@ -41,11 +50,21 @@ public static class PromptBuilder
         "execute, or apply anything — the user will do that themselves.";
 
     /// <summary>Parse raw error text and build a prompt from it in one call.</summary>
-    public static PromptBuildResult BuildFromText(string? rawText, int maxErrorChars) =>
-        Build(ErrorParser.Parse(rawText), maxErrorChars);
+    public static PromptBuildResult BuildFromText(
+        string? rawText,
+        int maxErrorChars,
+        IReadOnlyList<EventLogEntry>? recentEvents = null) =>
+        Build(ErrorParser.Parse(rawText), maxErrorChars, recentEvents);
 
-    /// <summary>Build a prompt from an already-parsed error.</summary>
-    public static PromptBuildResult Build(ParsedError error, int maxErrorChars)
+    /// <summary>
+    /// Build a prompt from an already-parsed error. When <paramref name="recentEvents"/> is
+    /// provided (even if empty), a "Recent Windows events" section is inserted between the
+    /// error text and the closing question; when null, no events section is built at all.
+    /// </summary>
+    public static PromptBuildResult Build(
+        ParsedError error,
+        int maxErrorChars,
+        IReadOnlyList<EventLogEntry>? recentEvents = null)
     {
         ArgumentNullException.ThrowIfNull(error);
         if (maxErrorChars < 1)
@@ -100,6 +119,19 @@ public static class PromptBuilder
               .Append(original)
               .Append(" characters …]");
         }
+
+        var eventCount = 0;
+        var eventsWasTruncated = false;
+        if (recentEvents is not null)
+        {
+            // Step 6: recent Event Viewer context (Application + System, Error/Warning).
+            // Same char budget as the error text; the formatter caps entries and notes omissions.
+            var events = EventLogFormatter.FormatSection(recentEvents, maxErrorChars);
+            sb.Append("\n\n").Append(events.Section);
+            eventCount = events.EntriesIncluded;
+            eventsWasTruncated = events.WasTruncated;
+        }
+
         sb.Append("\n\nBased on the above, what is the most likely cause and how do I fix it?");
 
         return new PromptBuildResult
@@ -108,6 +140,8 @@ public static class PromptBuilder
             WasTruncated = wasTruncated,
             OriginalLength = original,
             IncludedLength = included,
+            EventCount = eventCount,
+            EventsWasTruncated = eventsWasTruncated,
         };
     }
 

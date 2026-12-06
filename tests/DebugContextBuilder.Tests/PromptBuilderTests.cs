@@ -156,4 +156,68 @@ public class PromptBuilderTests
         var result = PromptBuilder.BuildFromText(errorText, maxErrorChars: 4000);
         Assert.Contains("- Language: " + expectedLabel, result.Prompt, StringComparison.Ordinal);
     }
+
+    // ---- Recent Windows events section (step 6) ------------------------------------------
+
+    private static EventLogEntry SampleEvent(int id = 1000, string message = "The application failed.") =>
+        new()
+        {
+            TimeCreated = new DateTimeOffset(2026, 12, 5, 20, 0, 0, TimeSpan.Zero),
+            LogName = "Application",
+            Id = id,
+            Level = "Error",
+            ProviderName = "Application Error",
+            Message = message,
+        };
+
+    [Fact]
+    public void Build_WithEvents_SectionSitsBetweenErrorTextAndClosingQuestion()
+    {
+        var result = PromptBuilder.BuildFromText(CSharpError, maxErrorChars: 4000, recentEvents: [SampleEvent()]);
+
+        var errorTextIdx = result.Prompt.IndexOf("## Error text", StringComparison.Ordinal);
+        var eventsIdx = result.Prompt.IndexOf("## Recent Windows events", StringComparison.Ordinal);
+        var closingIdx = result.Prompt.IndexOf("Based on the above", StringComparison.Ordinal);
+
+        Assert.True(errorTextIdx >= 0);
+        Assert.True(eventsIdx > errorTextIdx);
+        Assert.True(closingIdx > eventsIdx);
+        Assert.Equal(1, result.EventCount);
+        Assert.False(result.EventsWasTruncated);
+    }
+
+    [Fact]
+    public void Build_WithoutEvents_HasNoEventsSection()
+    {
+        // Null (default) means "no events were gathered" — the old step-5 behaviour exactly.
+        var result = PromptBuilder.BuildFromText(CSharpError, maxErrorChars: 4000);
+
+        Assert.DoesNotContain("## Recent Windows events", result.Prompt);
+        Assert.Equal(0, result.EventCount);
+    }
+
+    [Fact]
+    public void Build_EmptyEventList_StatesNoEventsFound()
+    {
+        // An empty (but non-null) list means "we looked and found nothing" — say so explicitly.
+        var result = PromptBuilder.BuildFromText(CSharpError, maxErrorChars: 4000, recentEvents: []);
+
+        Assert.Contains("## Recent Windows events", result.Prompt);
+        Assert.Contains("no events found", result.Prompt);
+        Assert.Equal(0, result.EventCount);
+    }
+
+    [Fact]
+    public void Build_ManyEvents_EntryCapTruncatesAndFlags()
+    {
+        var events = Enumerable.Range(1, EventLogFormatter.MaxEntries + 5)
+            .Select(i => SampleEvent(id: i, message: $"Event {i} occurred."))
+            .ToList();
+
+        var result = PromptBuilder.BuildFromText(CSharpError, maxErrorChars: 100_000, recentEvents: events);
+
+        Assert.Equal(EventLogFormatter.MaxEntries, result.EventCount);
+        Assert.True(result.EventsWasTruncated);
+        Assert.Contains("omitted", result.Prompt);
+    }
 }

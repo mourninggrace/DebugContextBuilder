@@ -78,9 +78,36 @@ Running log so a new session can continue from here. Update after every step.
     marker, the `## Detected error` header, and the instruction. Clipboard correctly empty after
     capture (restore works). Window stayed open; build clean (0 warn/0 err); 57/57 tests.
 
+- **2026-12-06** — **Build step 6 done.** Event Viewer reader folded into the prompt.
+  - Core: `EventLogEntry` (plain record, incl. `RepeatCount`) + `EventLogFormatter` (pure):
+    dedupe by (log, provider, ID, first 200 chars of whitespace-normalized message) keeping the
+    most recent occurrence with a repeat count; newest-first ordering; per-message 300-char cap;
+    max 20 entries; character budget with a visible "N more event(s) omitted" note. An empty
+    input list still yields a section that explicitly says "no events found" (useful for the
+    model — it knows we checked). `PromptBuilder.Build`/`BuildFromText` take an optional
+    `recentEvents`: the section is inserted between the error text and the closing question;
+    `null` builds no section at all (step-5 output unchanged).
+  - App: `Services/EventLogService` — new NuGet package `System.Diagnostics.EventLog` 11.0.0
+    (latest; compatible with net10.0-windows). `EventLogQuery` XPath filters Level 2/3
+    (Error/Warning — Critical deliberately excluded, AGENTS.md says Error/Warning) and
+    `TimeCreated[timediff(@SystemTime) <= 1800000]` (30 min). Per-log 500-record scan cap and
+    per-log try/catch: an inaccessible/disabled log degrades to "no entries" + a warning, never
+    breaks the capture flow. MainWindow reads events via `Task.Run` (UI never blocks) and the
+    status line reports how many events were included / that truncation happened.
+  - Tests: +15 `EventLogFormatterTests` (dedupe collapse/keep-most-recent/count, 200-char prefix
+    matching, whitespace variants, newest-first ordering; empty/single/repeat/over-cap/over-budget/
+    huge-message/tiny-budget formatting) + 4 `PromptBuilder` events-integration tests.
+    Total 76/76 pass.
+  - **Verified end-to-end:** Notepad capture → copied 724-char prompt contains a REAL event
+    entry (`Application | Warning | ID 4096 | VBScriptDeprecationAlert`) between the error text
+    and the closing question, plus marker/instruction/`## Detected error` checks all pass.
+    That event's message is genuinely empty (cross-checked: `Get-WinEvent` shows `[]` too), so
+    the formatter's "(no message)" is correct. Window stayed open ~15s; build clean; app.log
+    shows the full lifecycle with no warnings/errors.
+
 ## In progress
 
-- Build order per `AGENTS.md`. Steps 1–5 complete and running.
+- Build order per `AGENTS.md`. Steps 1–6 complete and running.
 
 ## Next
 
@@ -89,10 +116,11 @@ Running log so a new session can continue from here. Update after every step.
 3. ~~Step 3~~ — done (see above).
 4. ~~Step 4~~ — done (see above).
 5. ~~Step 5~~ — done (see above).
-6. **Step 6:** Event Viewer reader (`System.Diagnostics.Eventing.Reader`), Application + System
-   logs, Error/Warning, last 30 min, deduplicated — folded into the built prompt.
-7. Then stop and let the owner review before steps 7–12 (VS Code detector, system info, LLM
-   client, history, tray, publish).
+6. ~~Step 6~~ — done (see above).
+7. **Step 7:** VS Code detector — find the VS Code window, read the file name from its title,
+   read that file (around the error line if known), within the code truncation limit.
+8. Then stop and let the owner review before steps 8–12 (system info, LLM client, history,
+   tray, publish).
 
 ## Known problems / decisions
 
@@ -127,3 +155,12 @@ Running log so a new session can continue from here. Update after every step.
   confirm `GetForegroundWindow() -eq $notepad.MainWindowHandle` right before sending Ctrl+A. A
   failed first attempt at step 5 was leftover state, not a code regression (the step-3 harness
   captured fine against the same build).
+- `EventRecord.FormatMessage()` does NOT exist in `System.Diagnostics.EventLog` 11.0.0 (any TFM)
+  — the managed API is **`FormatDescription()`** ("FormatMessage" is the Win32 name, only present
+  internally as `Kernel32.FormatMessage`). Verified by assembly reflection + compiler; don't
+  "fix" it back.
+- Some events genuinely have no message resource (e.g. `VBScriptDeprecationAlert` ID 4096 —
+  `Get-WinEvent` shows an empty message too). The formatter renders "(no message)"; that is
+  correct, not a formatting bug.
+- The 30-minute window lives in `EventLogService.Window`; `EventLogFormatter.FormatSection`'s
+  default text "last 30 minutes" describes the same window and must be kept in sync by hand.
