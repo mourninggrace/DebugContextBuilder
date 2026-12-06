@@ -48,17 +48,32 @@ Running log so a new session can continue from here. Update after every step.
     the captured text matched the Notepad selection exactly (test marker present). Window stayed
     open 12s. Build clean, 22/22 tests.
 
+- **2026-12-05** — **Build step 4 done.** Error parser (pure Core logic).
+  - Core: `ParsedError` (Language, ErrorType, Message, FilePath, LineNumber, StackTrace, RawText,
+    `HasStructure`) + `ErrorParser.Parse` — heuristic, never throws, classifies C#, Python,
+    JavaScript, PowerShell, or Generic (Unknown for blank input). Pulls exception type, message,
+    file:line, and stack frames where present.
+  - Tests: +20 `ErrorParserTests` (blank/degenerate, raw-text preservation, one full case per
+    language, Unix-style C# path, Python traceback w/ and w/o message, JS Node + uncaught,
+    PowerShell command error, generic single/multi-line, 5 malformed-input no-throw cases).
+    Total 42/42 pass.
+  - **Verified:** build clean (0 warn/0 err); 42/42 tests; app RUN — window stayed open 12s and
+    closed cleanly (no startup regression; Core is referenced by the WPF exe).
+
 ## In progress
 
-- Build order per `AGENTS.md`. Steps 1–3 complete and running.
+- Build order per `AGENTS.md`. Steps 1–4 complete and running.
 
 ## Next
 
 1. ~~Step 1~~ — done.
 2. ~~Step 2~~ — done.
 3. ~~Step 3~~ — done (see above).
-4. Then stop and let the owner review before steps 4–12 (parser, prompt builder, Event
-   Viewer, VS Code detector, system info, LLM client, history, tray, publish).
+4. ~~Step 4~~ — done (see above).
+5. **Step 5:** prompt builder — structured template that fits the truncation limits, with a
+   "copy to clipboard" action. Pure Core logic + tests; wire a Copy button into MainWindow.
+6. Then stop and let the owner review before steps 6–12 (Event Viewer, VS Code detector, system
+   info, LLM client, history, tray, publish).
 
 ## Known problems / decisions
 
@@ -83,3 +98,8 @@ Running log so a new session can continue from here. Update after every step.
   `SetForegroundWindow` alone fails; tapping Alt via `SendInput` first unlocks the foreground
   switch. Windows 11 Notepad is a packaged app, so find its real window via
   `Get-Process notepad | ? MainWindowHandle -ne 0`, not `Start-Process`'s return value.
+- `ErrorParser` is deliberately heuristic and must NEVER throw (blank → Unknown, malformed →
+  Generic). Two regex traps hit while writing it: (1) a `file.cs:line N` path pattern must anchor
+  the path to a drive letter or `/`, else it swallows the leading `at Namespace.Method() in `
+  text of a stack frame; (2) any `^`-anchored frame pattern needs `RegexOptions.Multiline`, else
+  frames after the first line are invisible and C# misclassifies as Generic.

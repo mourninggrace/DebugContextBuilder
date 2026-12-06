@@ -32,13 +32,15 @@ Local history and logs live under `%LOCALAPPDATA%\DebugContextBuilder\`.
 
 ## Current status
 
-Build steps 1–3 of `AGENTS.md` are done and running:
+Build steps 1–4 of `AGENTS.md` are done and running:
 
 1. Project skeleton (3-project solution), `App.xaml` resources, logging, crash handlers.
 2. JSON settings + Settings window (server URL, model, truncation limits, timeout).
 3. Clipboard capture via `SendInput` Ctrl+C (save/restore) + global hotkey **Ctrl+Shift+D**
    (`RegisterHotKey`); captured text shown in the main window.
+4. Error parser (pure Core logic): classifies C#, Python, JavaScript, PowerShell, or generic text
+   and extracts error type, message, file:line, and stack trace.
 
-Capture and hotkey are verified end-to-end against Notepad. Later steps (error parser, prompt
-builder, Event Viewer, VS Code detector, system info, LLM client, history, tray, publish) are not
-built yet. See `NOTES.md` for the exact state and known problems.
+Capture and hotkey are verified end-to-end against Notepad; the parser is covered by unit tests.
+Later steps (prompt builder, Event Viewer, VS Code detector, system info, LLM client, history,
+tray, publish) are not built yet. See `NOTES.md` for the exact state and known problems.
