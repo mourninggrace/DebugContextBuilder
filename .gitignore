@@ -61,5 +61,8 @@ secrets.json
 Thumbs.db
 desktop.ini
 
+# ---- Generated documents (regenerate from the .md sources) ----
+*.pdf
+
 # ---- Archived first attempt (kept locally only, not versioned) ----
 _old-attempt-2026-12-05/
