@@ -52,6 +52,14 @@ and nobody ran it. Therefore:
    At the end of every session everything must be committed and pushed.
 7. Write a few unit tests for the pure logic (error parsing, prompt building, truncation) and run `dotnet test`.
 
+## Working agreement (prevents dead turns)
+Earlier sessions ended with a reply that contained only thinking (about 12,000 tokens of source code drafted inside the reasoning) and no tool call, so the session silently went idle. Avoid that:
+1. **Keep your thinking short.** Decide the approach in a few sentences, then act.
+2. **Never draft whole source files, long code or full test files inside your thinking.** Write code directly with the write/edit tool.
+3. **Every turn must end with a tool call or a visible message.** A turn that is only thinking is a failure. If you notice you have been reasoning for a long time, stop and make the tool call now.
+4. **Keep going** through the steps you were given without waiting for permission. Stop only when you are truly blocked, a step has failed twice, or you reach a checkpoint set by the user.
+5. **When you stop, start the message with `STOPPED:` and the reason in one line**, so the user can see at a glance why.
+6. After finishing a step: verify it (build, run, test), update `NOTES.md`, commit and push, state what you verified, then continue to the next step unless it is a checkpoint.
 ## Build order (do one at a time, in order, run the app after each)
 1. Project skeleton + App.xaml resources + empty main window + logging + crash handlers. RUN IT.
 2. Settings (JSON file) + Settings window (server URL, model, truncation limits).
