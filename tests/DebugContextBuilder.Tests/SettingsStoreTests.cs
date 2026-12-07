@@ -102,4 +102,27 @@ public class SettingsStoreTests : IDisposable
         SettingsStore.Save(nested, new AppSettings());
         Assert.True(File.Exists(nested));
     }
+
+    [Fact]
+    public void Defaults_StartMinimizedToTray_IsTrue()
+    {
+        var s = new AppSettings();
+        Assert.True(s.StartMinimizedToTray);
+    }
+
+    [Fact]
+    public void SaveThenLoad_RoundTrips_StartMinimizedToTray()
+    {
+        SettingsStore.Save(_path, new AppSettings { StartMinimizedToTray = false });
+        Assert.False(SettingsStore.Load(_path).StartMinimizedToTray);
+    }
+
+    [Fact]
+    public void Load_SettingsFileWithoutTheKey_KeepsTheDefault()
+    {
+        // A settings.json written by an older version has no startMinimizedToTray key;
+        // deserialization must leave the C# default (true) in place rather than false.
+        File.WriteAllText(_path, """{ "model": "qwen4-35b-a3b" }""");
+        Assert.True(SettingsStore.Load(_path).StartMinimizedToTray);
+    }
 }

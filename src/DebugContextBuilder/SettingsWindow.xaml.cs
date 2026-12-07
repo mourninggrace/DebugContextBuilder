@@ -20,6 +20,7 @@ public partial class SettingsWindow : Window
         TxtMaxLog.Text = s.MaxLogChars.ToString();
         TxtMaxCode.Text = s.MaxCodeChars.ToString();
         TxtTimeout.Text = s.RequestTimeoutMinutes.ToString();
+        ChkStartMinimized.IsChecked = s.StartMinimizedToTray;
     }
 
     private void OnSave(object sender, RoutedEventArgs e)
@@ -64,6 +65,7 @@ public partial class SettingsWindow : Window
             MaxLogChars = maxLog,
             MaxCodeChars = maxCode,
             RequestTimeoutMinutes = timeout,
+            StartMinimizedToTray = ChkStartMinimized.IsChecked == true,
         });
 
         // Close() only (no DialogResult) so this window is safe to show both

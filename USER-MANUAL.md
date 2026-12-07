@@ -43,10 +43,13 @@ Ctrl+Shift+D, the app:
    just want prompts to copy). It must be an OpenAI-compatible server; the app expects
    `http://127.0.0.1:8080/v1` with model `qwen4-35b-a3b` by default. Change either in Settings.
 2. **Launch the app** — double-click the desktop shortcut **Debug Context Builder**
-   (or `publish\DebugContextBuilder.exe`). The main window opens and the status line reads
-   *"Ready. Highlight an error, then press Ctrl+Shift+D."* A tray icon appears in the system
-   tray (on Windows 11 it may hide behind the **Show Hidden Icons** chevron — the `^` arrow at
-   the right of the taskbar).
+   (or `publish\DebugContextBuilder.exe`). By default the app now **starts hidden in the
+   system tray** — no window appears (that's what you want when it is launched from the
+   Windows startup folder at login). A tray icon appears in the system tray (on Windows 11
+   it may hide behind the **Show Hidden Icons** chevron — the `^` arrow at the right of the
+   taskbar). Show the window any time via **Ctrl+Shift+D** or the tray menu's **Open**.
+   To get the old behaviour (window opens on every start), uncheck
+   *"Start minimized to the tray"* in Settings (section 6).
 3. **Highlight some error text** in any app.
 4. **Press Ctrl+Shift+D.** The window comes forward and the status line tells you what happened:
    how many characters were captured, how many event-log entries were included, whether the
@@ -142,7 +145,8 @@ Every completed conversation is saved to History automatically (section 7).
 
 ## 6. Settings
 
-Open with **Settings…** (main window or tray menu). Five fields, then **Save** or **Cancel**:
+Open with **Settings…** (main window or tray menu). Five fields and one checkbox, then
+**Save** or **Cancel**:
 
 - **Server base URL** — the OpenAI-compatible endpoint of your local server.
   Default: `http://127.0.0.1:8080/v1`. The app POSTs to `<base URL>/chat/completions`.
@@ -152,6 +156,12 @@ Open with **Settings…** (main window or tray menu). Five fields, then **Save**
 - **Max code chars** — how much VS Code file content may occupy. Default: 4,000.
   Minimum enforced: 100.
 - **Request timeout (min)** — LLM request timeout. Default: 15. Minimum enforced: 1.
+- **Start minimized to the tray** (checkbox) — when checked (the default), the app starts
+  hidden in the tray with no window on screen: **Ctrl+Shift+D** and the tray icon still work,
+  and the window appears as soon as you use either. Uncheck it if you prefer the window to
+  open on every start. This one only takes effect the **next time the app starts**.
+  (It is also skipped automatically if the tray icon could not be created, so the app is
+  never hidden somewhere you can't reach.)
 
 Settings persist as JSON in `%LOCALAPPDATA%\DebugContextBuilder\settings.json`. Changes saved
 through the Settings window take effect immediately (no restart needed). If you ever hand-edit
@@ -186,6 +196,12 @@ because of it.
 - **Closing the main window does not exit the app** — it hides to the system tray, and
   **Ctrl+Shift+D keeps working from anywhere** (that's the point). A balloon confirms:
   *"Still running in the tray."*
+- **Starting the app** (desktop shortcut, startup folder at login) follows the
+  **"Start minimized to the tray"** setting (default: on) — the app comes up with no window,
+  only the tray icon. The hotkey works immediately. See section 6.
+- **To run the app at Windows login**: press `Win+R`, type `shell:startup`, Enter, and drop a
+  shortcut to `publish\DebugContextBuilder.exe` into that folder. With the default setting it
+  starts hidden in the tray — no window steals your screen at login.
 - **Pressing the hotkey while hidden** captures your selection *first* (showing the window
   first would steal it), then brings the window back.
 - **Tray menu** (right-click the icon): **Open**, **Settings…**, **Exit**.

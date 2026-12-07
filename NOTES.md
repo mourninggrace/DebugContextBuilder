@@ -318,6 +318,33 @@ Running log so a new session can continue from here. Update after every step.
     `…\publish\DebugContextBuilder.exe`, window visible. PASS.
   - `publish/`, `bin/`, `obj/` confirmed git-ignored (`git check-ignore`); only the tools
     script was committed.
+- **2026-12-07 — Start hidden in tray (owner request after step 12).** The app now starts
+  minimized to the system tray by default — no window on screen when launched from the startup
+  folder at login. New `AppSettings.StartMinimizedToTray` (default `true`), checkbox in the
+  Settings window ("Start minimized to the tray"), effective from the next start.
+  - Implementation (`App.OnStartup`): the window is still created and `Show()`n once with
+    `WindowState.Minimized` — a minimized window never paints on screen, but the HWND exists,
+    so `SourceInitialized` fires and the Ctrl+Shift+D hotkey registers — then `Hide()` is
+    called. The resulting state is identical to the step-11 hide-to-tray, so `ShowFromTray`,
+    the capture-then-show flow and the tray **Open** all work unchanged. Guarded by
+    `TrayService.IsTrayAvailable` (the app is never hidden somewhere unreachable) and skipped
+    for the `--settings` flag.
+  - Tests: **176/176** (3 new in `SettingsStoreTests`: default is true, round-trips false, and
+    an older settings.json without the key keeps the C# default).
+  - **Verified** with a new harness (`%TEMP%\opencode\run-check-hidden.ps1`) on BOTH the dev
+    build and the republished `publish\` exe: log shows "Started hidden in the tray", process
+    alive, zero top-level windows via UIA, and Ctrl+Shift+D dispatched while hidden (log line).
+    Settings window renders the checkbox, checked by default (UIA toggle state). With
+    `startMinimizedToTray: false` hand-written, the original run-check passes (window opens).
+  - Republished `publish\` — the startup-folder shortcut
+    (`...\Start Menu\Programs\Startup\Debug Context Builder.lnk`) targets
+    `publish\DebugContextBuilder.exe` (verified via `WScript.Shell`), so next login picks the
+    new behaviour up automatically.
+  - Docs: `USER-MANUAL.md` sections 2, 6 and 8 updated (incl. how to autostart via
+    `shell:startup`); PDF regenerated.
+  - Harness lesson: the first attempt failed on a fixed 12 s sleep — a first launch of a
+    freshly built exe can take ~7–15 s (Defender scan) before the tray/hotkey log lines appear.
+    The harness now polls `app.log` for NEW bytes only (avoids matching old runs' lines too).
 
 ## In progress
 
@@ -332,6 +359,8 @@ Running log so a new session can continue from here. Update after every step.
   2. Real-world use: highlight an error → Ctrl+Shift+D → "Ask local AI" against the real
      (slow, shared) llama-server on 8080.
   3. Optional: tag `v0.1.0` once the owner confirms (never done automatically).
+  4. Log off / reboot once: the app should come up with NO window — only the tray icon — and
+     Ctrl+Shift+D should work immediately.
 - Possible future polish (explicitly out of scope so far): settings toggle for
   notifications, single-instance guard, configurable hotkey, installer.
 
@@ -345,6 +374,10 @@ Running log so a new session can continue from here. Update after every step.
 - .NET SDK installed: 10.0.404 (use this).
 - Owner decision 2026-12-05: window should minimize to tray when not in use (full tray in
   step 11; until then, normal window with taskbar minimize is fine).
+- Owner request 2026-12-07: at Windows login (startup folder) the app must start hidden in the
+  tray. Default `StartMinimizedToTray = true`; uncheck in Settings to restore window-on-start.
+  "Start hidden" must still CREATE the window (the hotkey lives on its HWND) — show minimized,
+  then hide; never skip window creation or the hotkey dies.
 - Local LLM is slow (~20–25 tok/s): stream responses, 15 min timeout, one request at a time,
   visible Thinking state + Cancel.
 - `--settings` startup flag (added step 2) opens the Settings window directly; it exists to let

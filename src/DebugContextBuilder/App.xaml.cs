@@ -33,8 +33,28 @@ public partial class App : Application
         // verifying the settings UI renders without a resource error).
         var openSettings = e.Args.Any(a => string.Equals(a, "--settings", StringComparison.OrdinalIgnoreCase));
         Window window = openSettings ? new SettingsWindow() : new MainWindow();
-        window.Show();
-        AppLogger.Info(openSettings ? "Opened Settings window (--settings)." : "Opened main window.");
+
+        // Start hidden in the tray (default on): when launched from the Windows startup
+        // folder at login the user wants no window on screen. The window is still created —
+        // shown once in the Minimized state so the HWND exists and SourceInitialized fires
+        // (that is where the Ctrl+Shift+D hotkey registers) — but a minimized window never
+        // paints on screen, and we hide it again immediately. The existing tray-hidden
+        // machinery (ShowFromTray, capture-then-show) handles it from here. Only honoured
+        // when the tray icon exists, so the app is never hidden somewhere unreachable.
+        if (!openSettings
+            && SettingsService.Instance.Current.StartMinimizedToTray
+            && TrayService.Instance.IsTrayAvailable)
+        {
+            window.WindowState = WindowState.Minimized;
+            window.Show();
+            window.Hide();
+            AppLogger.Info("Started hidden in the tray (StartMinimizedToTray); hotkey Ctrl+Shift+D active.");
+        }
+        else
+        {
+            window.Show();
+            AppLogger.Info(openSettings ? "Opened Settings window (--settings)." : "Opened main window.");
+        }
     }
 
     protected override void OnExit(ExitEventArgs e)

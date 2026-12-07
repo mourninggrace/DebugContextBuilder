@@ -6,12 +6,13 @@
         xmlns:local="clr-namespace:DebugContextBuilder"
         mc:Ignorable="d"
         Title="Settings"
-        Height="420" Width="520"
+        Height="460" Width="520"
         ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner"
         Background="{StaticResource WindowBackgroundBrush}">
     <Grid Margin="24">
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -55,8 +56,17 @@
         <TextBox x:Name="TxtTimeout" Grid.Row="4" Grid.Column="1" Margin="0,6"
                  Padding="6,4" FontSize="13" />
 
+        <!-- Start behaviour -->
+        <TextBlock Grid.Row="5" Grid.Column="0" Text="On startup"
+                   VerticalAlignment="Center" Foreground="{StaticResource TextPrimaryBrush}" />
+        <CheckBox x:Name="ChkStartMinimized" Grid.Row="5" Grid.Column="1" Margin="0,6"
+                  VerticalAlignment="Center"
+                  Foreground="{StaticResource TextPrimaryBrush}"
+                  Content="Start minimized to the tray (no window on screen)"
+                  ToolTip="When on, the app starts hidden in the system tray — useful when it is launched from the Windows startup folder at login. Ctrl+Shift+D still works; use the tray icon's Open to show the window." />
+
         <!-- Buttons -->
-        <StackPanel Grid.Row="6" Grid.Column="0" Grid.ColumnSpan="2"
+        <StackPanel Grid.Row="7" Grid.Column="0" Grid.ColumnSpan="2"
                     Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
             <Button Content="Cancel" Click="OnCancel" Padding="16,6"
                     Background="{StaticResource NeutralBrush}"
